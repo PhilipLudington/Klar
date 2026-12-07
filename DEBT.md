@@ -168,10 +168,12 @@ merged just after one nightly, followed by a scheduled run GitHub starts more th
 hour late, is never tested. `nightly-ci.sh` passes over the skipped runs and keeps reporting
 the older green sha.
 
-**Payment:** Compare `HEAD` with the `head_sha` of the last scheduled run that ran the gate
-(`gh api repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=schedule`), or widen the
-window to about 48 h, since testing one commit twice costs nothing. Repro still needed: a
-scheduled run that starts 25 h or more after a merge.
+**Payment:** Widen the window to 48 h: `-lt 172800` in place of `-lt 90000`, and its
+comment (Philip approved, 2026-12-06; Workflow mail `nightly-ci-48h`, 2026-12-07). The same
+check in StellarThroneSim skipped an untested commit on 2026-12-04 to 2026-12-06; no miss is
+known in Klar.
+
+**Verified by:** the number in `ci.yml`, and a `gh workflow run ci.yml` that passes.
 
 **Found by:** /qa-review on ci/upgrade-runners-actions, 2026-09-28 — GenA — reviewer's reading, not re-verified.
 
