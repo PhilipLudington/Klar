@@ -440,6 +440,8 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       (`klar check` reports false use-after-move after an early return or a loop
       reassignment, and exits 1) even though native builds skip the ownership pass
       (Philip, 2026-10-23; docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md).
+      Include Bug KL-GG8X (`klar run --vm` fails calls to `inout self` methods) though it
+      is VM only (Philip, 2026-12-07; docs/decisions/2026-12-07-vm-inout-self-after-v0.6.0.md).
 - [ ] Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native
       `-O2`, and record each result with the machine, OS, Zig and LLVM versions in
       `docs/benchmarks/v0.6.0.md`, so the trial's numbers have something to compare to.
