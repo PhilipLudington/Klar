@@ -156,8 +156,11 @@ exit for them. Use `timeout -k 5`. Add a script-level check that runs a hanging 
 
 ---
 
-## [ ] Debt 8: A late nightly can skip a commit that no nightly has tested
+## [x] Debt 8: A late nightly can skip a commit that no nightly has tested
 
+**Status:** Paid
+**Paid:** ci/nightly-48h, 2026-12-07: a scheduled run tests when main's head commit is under
+48 h old (`-lt 172800`).
 **Kind:** latent-defect
 **Where:** `.github/workflows/ci.yml` `changes` job (the `age -lt 90000` check)
 **Due when:** touching `.github/workflows/ci.yml` · a nightly is found skipped while `main` has an untested commit
