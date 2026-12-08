@@ -156,8 +156,11 @@ exit for them. Use `timeout -k 5`. Add a script-level check that runs a hanging 
 
 ---
 
-## [ ] Debt 8: A late nightly can skip a commit that no nightly has tested
+## [x] Debt 8: A late nightly can skip a commit that no nightly has tested
 
+**Status:** Paid
+**Paid:** ci/nightly-48h, 2026-12-07: a scheduled run tests when main's head commit is under
+48 h old (`-lt 172800`).
 **Kind:** latent-defect
 **Where:** `.github/workflows/ci.yml` `changes` job (the `age -lt 90000` check)
 **Due when:** touching `.github/workflows/ci.yml` · a nightly is found skipped while `main` has an untested commit
@@ -168,10 +171,12 @@ merged just after one nightly, followed by a scheduled run GitHub starts more th
 hour late, is never tested. `nightly-ci.sh` passes over the skipped runs and keeps reporting
 the older green sha.
 
-**Payment:** Compare `HEAD` with the `head_sha` of the last scheduled run that ran the gate
-(`gh api repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=schedule`), or widen the
-window to about 48 h, since testing one commit twice costs nothing. Repro still needed: a
-scheduled run that starts 25 h or more after a merge.
+**Payment:** Widen the window to 48 h: `-lt 172800` in place of `-lt 90000`, and its
+comment (Philip approved, 2026-12-06; Workflow mail `nightly-ci-48h`, 2026-12-07). The same
+check in StellarThroneSim skipped an untested commit on 2026-12-04 to 2026-12-06; no miss is
+known in Klar.
+
+**Verified by:** the number in `ci.yml`, and a `gh workflow run ci.yml` that passes.
 
 **Found by:** /qa-review on ci/upgrade-runners-actions, 2026-09-28 — GenA — reviewer's reading, not re-verified.
 
@@ -1158,6 +1163,434 @@ reviewer's reading, not re-verified.
 
 **Found by:** /qa-review on fix/bug-63-immutable-assign, 2026-10-23 — file-size-checker
 Growth Ledger (Limit band); reviewer's reading, not re-verified.
+
+---
+
+## [x] Debt 54: Most of Bug 49's exit-status paths have no status test
+
+**Status:** Paid
+**Paid:** fix/bug-51-import-parse-error, 2026-10-27: `scripts/run-args-tests.sh` (Bug 49
+section) adds a status case for each path named below: `check --partial` (1 with a type
+error, 0 clean), `--expected-type-at` exiting 0 on a type error, an unknown `check`
+option, a missing and an invalid `--scope-at` value, both queries at once, no input file,
+a query position out of range, a malformed `klar.json` under `klar build`, and
+`build --target not-a-triple`. `--scope-at` exiting 0 on a type error is left out: on a
+file with no imports that query panics with exit 134, filed as Bug 142, whose fix will pin it.
+**Kind:** test-gap
+**Where:** `scripts/run-args-tests.sh` (Bug 49 section), `src/main.zig:866-934`, `src/main.zig:4538-4646`, `src/main.zig:748-780`
+**Due when:** touching `scripts/run-args-tests.sh` · touching `src/main.zig` exit paths
+
+**Description:** Bug 49's fix made many failure paths exit 1, but the args suite pins only
+the six entry-point cases. Unpinned: `check --partial` (1 with diagnostics, 0 clean),
+`--scope-at` / `--expected-type-at` exiting 0 on a program with type errors, `check`
+argument errors (unknown option, a missing or invalid `--scope-at` value, both queries at
+once, no input file), a query position out of range, a malformed `klar.json` under
+`klar build`, and `build --target <bogus>`.
+
+**Payment:** `expect_status` cases for each, e.g. `check exit_status_type_error.kl
+--partial` → non-zero, `check no_args.kl --partial` → 0, `check exit_status_type_error.kl
+--expected-type-at 3:18` → 0, `check no_args.kl --bogus` → non-zero, `check no_args.kl
+--scope-at 999:1` → non-zero, `build no_args.kl --target not-a-triple` → non-zero.
+
+**Found by:** /qa-review on fix/bug-49-exit-status, 2026-10-23 — test-checker GAPS;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 55: The selfhost `OWNERSHIP_XFAIL` classifier's failure branches never run
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `scripts/run-selfhost-tests.sh:286-327`
+**Due when:** touching `scripts/run-selfhost-tests.sh` · when Bug 132 is taken
+
+**Description:** Phase 1 marks four selfhost files as expected ownership failures. Its
+"now passes, remove the mark" and "failed some other way" branches are never run, so a
+wrong `grep` condition would leave a mark on after Bug 132 is fixed and nothing would say so.
+
+**Payment:** Extract the Phase 1 classifier into a function and run it on a clean file and
+a type-error file under an XFAIL name, asserting FAIL for each.
+
+**Found by:** /qa-review on fix/bug-49-exit-status, 2026-10-23 — test-checker GAPS;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 56: Nothing pins the selfhost files' use-after-move counts
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `src/ownership/checker.zig` `moveInitializer`, `scripts/run-selfhost-tests.sh` Phase 1
+**Due when:** touching `src/ownership/checker.zig` · when Bug 132 is taken
+
+**Description:** Bug 115's fix claims the selfhost `klar check` results are unchanged: the
+four `OWNERSHIP_XFAIL` files report 127, 12, 12 and 3 use-after-move errors. Phase 1 only
+checks that those files fail. A new false move in one of them would raise its count and no
+gate would notice.
+
+**Payment:** In Phase 1, count `use of moved` lines per XFAIL file and compare them with a
+recorded baseline (checker_decl 127, checker 12, module_resolver 12, parser 3). Fail when a
+count goes up.
+
+**Found by:** /qa-review on fix/bug-115-var-move, 2026-10-23 — test-checker GAPS;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 57: Codegen emits no `llvm.lifetime` markers, so stack frames never share slots
+
+**Status:** Open
+**Kind:** performance
+**Where:** `src/codegen/emit.zig` `buildEntryBlockAlloca`
+**Due when:** touching `src/codegen/emit.zig` · when a Klar program overflows the 8M stack on any platform
+
+**Description:** Since f7cccf6 (Bug 5) every alloca is built in its function's entry block,
+so a frame holds a slot for every branch's temporaries at once. With no `llvm.lifetime.start`
+/ `llvm.lifetime.end` markers, LLVM's stack colouring cannot overlap slots whose lives do not
+overlap. The selfhost `checker_parity` binary went from about 80K to about 128K of stack per
+level of binary-expression nesting at `-O0` (`test/native/many_params.kl`, an 8-term sum,
+needs about 1M where it needed 640K at 2950b09). The Windows nightly overflowed on it
+(2026-10-23). Philip chose to give Windows binaries an 8M main-thread stack instead
+(`docs/decisions/2026-10-23-windows-main-thread-stack.md`), so the larger frames stay on
+every platform.
+
+**Payment:** Emit `llvm.lifetime.start` where a slot's value begins and `llvm.lifetime.end`
+where its scope ends, for the allocas `buildEntryBlockAlloca` builds. Measure with a
+`ulimit -s` sweep on `checker_parity` over an N-term sum at `-O2`, where stack colouring
+runs; `-O0` will not change.
+
+**Found by:** /continue-plan nightly CI triage on fix/nightly-windows-stack, 2026-10-23.
+
+---
+
+## [ ] Debt 58: `buildLinkCommand`'s branches other than the stack args have no unit test
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `src/codegen/linker.zig` `buildLinkCommand` (~147-341)
+**Due when:** touching `src/codegen/linker.zig` `buildLinkCommand`
+
+**Description:** `buildLinkCommand` takes the host OS as a parameter, so every branch can be
+unit-tested on any host, but only the Windows stack args and the Linux no-stack/`-lm` tail
+are pinned. Unpinned: the Windows user link flags (MinGW `-L`/`-l`, MSVC `/LIBPATH:`/`.lib`,
+MSVC skipping `m`) and `extra_objects` ordering; the macOS cross-compile refusal
+(`is_cross and host_os != .macos` → `CrossCompilationNotSupported`); the aarch64 MinGW
+branch; and where the stack arg sits in the command. Test-coverage WATCH lines on this file
+recurred in three branches. The Linux `-lm`-after-libs and cross-gcc cases are Debt 39's.
+
+**Payment:** Unit tests: "a Windows link turns user link paths and libs into MSVC or MinGW
+flags" (`link_paths = {"lib"}`, `link_libs = {"m","foo"}`, `extra_objects = {"x.o"}`, host
+`.windows` and host `.macos`, assert the exact tail of `cmd.args.items`); a cross macOS
+`TargetInfo` from host `.linux` gives `CrossCompilationNotSupported`; an aarch64 Windows
+target from a non-Windows host uses `aarch64-w64-mingw32-gcc` with `-Wl,--stack,8388608`.
+
+**Found by:** /qa-review on fix/windows-main-thread-stack, 2026-10-23 — test-checker GAPS
+and WATCH (also seen on fix-bug-116-macos-sdk, fix-nightly-linux-libm); reviewer's reading,
+not re-verified.
+
+---
+
+## [ ] Debt 59: `src/codegen/linker.zig` is in the Watch band and only grows
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/codegen/linker.zig` (522 code lines, 708 raw; `buildLinkCommand` ~195 raw)
+**Due when:** touching `src/codegen/linker.zig` · when it reaches 650 code lines
+
+**Description:** The file grew 472 → 522 code lines on this branch and has only grown over
+its last 15 commits. `buildLinkCommand` is still over the 150-line function limit, a per-OS
+ladder. File-growth WATCH lines on it recurred in three branches.
+
+**Payment:** Move bare-metal and wasm linking (`linkBareMetalTarget`, `tryLinkBareMetal`,
+`linkWasmTarget`, ~180 raw lines) to `src/codegen/linker_embedded.zig`, and the Windows
+arms of `buildLinkCommand` to a `buildWindowsLinkArgs` helper (~50 lines).
+
+**Found by:** /qa-review on fix/windows-main-thread-stack, 2026-10-23 — file-size-checker
+(also seen on fix-bug-116-macos-sdk, fix-nightly-linux-libm); reviewer's reading, not
+re-verified.
+
+---
+
+## [ ] Debt 60: The ownership pass's move-before-define order has no regression test
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `src/ownership/checker.zig` `analyzeLet`/`analyzeVar` (~257, ~264)
+**Due when:** touching `src/ownership/checker.zig`
+
+**Description:** The Bugs 132/135/137 fix marks the initializer moved before defining the
+new name, because `value_state` is a pointer into the scope's `StringHashMapUnmanaged` and
+a define that grows the map would leave it dangling (the old order wrote the move through
+freed memory). No fixture has enough locals in one scope for the define to grow the map,
+so reverting the order turns no test red.
+
+**Payment:** `test/check/ownership_let_move_rehash.kl` (`// Expected: check-error
+use_after_move`): `let a: String = String.from("a")`, at least 7 `let xN: i32` locals, then
+`let b: String = a` and `println(a.as_str())`; the same with `var`. Break-check it by
+swapping the order back.
+
+**Found by:** /qa-review on fix/ownership-move-tracking, 2026-10-24 — test-checker;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 61: The ownership pass's branch merge, assignment and Copy lookup have unpinned edge cases
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `src/ownership/checker.zig` (`endBranch`/`finishBranches` ~652-684, loop and closure `returned` restore ~498-526, `analyzeAssign` ~462-483, `isCopyFromTypeExpr` ~150), `src/main.zig` `ownershipTypeLookup`
+**Due when:** touching `src/ownership/checker.zig`
+
+**Description:** Every current fixture would pass with a "first branch wins" merge. Unpinned:
+a move only in the `else` or a later `match` arm; a re-own in one branch only (must still
+error after); `match` arms starting fresh; a `return` inside a loop or closure within a
+moving branch not ending the outer path; an `if`/`else` where both sides return setting
+`returned`; compound assignment (no move, target read) and `a = a`; a user struct without
+Copy, a user enum and a type parameter `T` still moving through the new resolved-type
+lookup; an alias imported from another module.
+
+**Payment:** `klar check` fixtures per case, as the test-checker's GAPS list in
+`~/.claude/qa-reviews/Klar/fix-ownership-move-tracking/qa-review-report.md` names them
+(e.g. `ownership_else_move_persists.kl`, `ownership_match_arm_fresh.kl`,
+`ownership_struct_move.kl`, `ownership_enum_move.kl`), plus a module test for the imported
+alias.
+
+**Found by:** /qa-review on fix/ownership-move-tracking, 2026-10-24 — test-checker GAPS;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 62: `src/parser.zig` is 4697 raw lines, past the file-size limit
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/parser.zig`
+**Due when:** touching `src/parser.zig` with more than a forwarder
+
+**Description:** Declarations, expressions and types are parsed in one file (3,593 code
+lines at `949fc4c`, 4,697 raw on 2026-10-24).
+
+**Payment:** Split by grammar family: declarations, expressions, types, one file each.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 63: `src/interpreter.zig` is 3377 raw lines, past the file-size limit
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/interpreter.zig`
+**Due when:** touching `src/interpreter.zig` with more than a forwarder
+
+**Description:** The builtins and `evalMethodCall` live beside the evaluator (2,644 code
+lines at `949fc4c`, 3,377 raw on 2026-10-24).
+
+**Payment:** Move the builtins and `evalMethodCall` to their own files.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 64: `src/checker/method_calls.zig` is one 2,170-line function
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/checker/method_calls.zig` `checkBuiltinMethod`
+**Due when:** touching `src/checker/method_calls.zig` with more than a forwarder
+
+**Description:** `checkBuiltinMethod` holds every builtin receiver's methods (2,219 code
+lines at `949fc4c`, 2,777 raw on 2026-10-24).
+
+**Payment:** Split `checkBuiltinMethod` by receiver family (string, collections, smart
+pointers, I/O handles).
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 65: `src/formatter.zig` is 2115 raw lines, past the file-size limit
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/formatter.zig`
+**Due when:** touching `src/formatter.zig` with more than a forwarder
+
+**Description:** 1,798 code lines at `949fc4c`, 2,115 raw on 2026-10-24; no seam named yet.
+
+**Payment:** Name the seam when the file is next opened, then extract along it.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 66: `src/vm.zig` is 2096 raw lines, with a 749-line `run`
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/vm.zig` `run`, the string and array method dispatch
+**Due when:** touching `src/vm.zig` with more than a forwarder
+
+**Description:** 1,684 code lines at `949fc4c`, 2,096 raw on 2026-10-24.
+
+**Payment:** Move the string and array method dispatch out of `run` into their own file.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 67: `stdlib/yaml.kl` and `stdlib/toml.kl` are past the file-size limit
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `stdlib/yaml.kl`, `stdlib/toml.kl`
+**Due when:** touching `stdlib/yaml.kl` · touching `stdlib/toml.kl`
+
+**Description:** 1,499 and 1,353 code lines at `949fc4c`; 1,852 and 1,682 raw on
+2026-10-24.
+
+**Payment:** Split each into its parser and its stringify/accessor halves.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 68: Seven source files sit just over the file-size limit
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/ast_from_json.zig`, `src/compiler.zig`, `src/interop/kira_manifest.zig`,
+`src/lsp.zig`, `src/types.zig`, `src/meta_query.zig`, `src/ast.zig`
+**Due when:** touching `src/ast_from_json.zig` · touching `src/compiler.zig` · touching
+`src/interop/kira_manifest.zig` · touching `src/lsp.zig` · touching `src/types.zig` ·
+touching `src/meta_query.zig` · touching `src/ast.zig`
+
+**Description:** Each was 1,018–1,330 code lines at `949fc4c` (1,254–1,819 raw on
+2026-10-24).
+
+**Payment:** Take each one when a bug branch opens it; no seam named yet.
+
+**Found by:** /qa-audit 2026-09-04 File Growth ledger; moved from `PLAN.md` Next Up by the
+2026-09-22 re-triage rule, 2026-10-24.
+
+---
+
+## [ ] Debt 69: The version's pre-release branch is never exercised
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `src/version.zig`
+**Due when:** touching `src/version.zig` · before the first pre-release version in `build.zig.zon`
+
+**Description:** `build.zig.zon` is `0.6.0`, so only the plain branch of `version.string`
+runs. Nothing checks that a suffix gives `X.Y.Z-pre`, or that `producer` drops it, and the
+`run-args-tests.sh` producer check expects `Klar Compiler $zon_version` verbatim, so it
+would go red on a `0.7.0-dev` zon even though `producer` is right by design.
+
+**Payment:** Pull the parse-and-format into a helper that takes the version string; add a
+Zig unit test that formats `"0.7.0-dev"` and asserts `string == "0.7.0-dev"` and
+`producer == "Klar Compiler 0.7.0"`; make the script's producer check strip a suffix.
+
+**Found by:** /qa-review on chore/version-0.6.0, 2026-10-24 — test-checker, code-reviewer-a;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 70: The install and REPL guides' sample versions are not checked
+
+**Status:** Open
+**Kind:** test-gap
+**Where:** `docs/getting-started/installation.md:140`, `docs/getting-started/installation.md:168`, `docs/getting-started/repl-guide.md:14`
+**Due when:** touching `docs/getting-started/installation.md` · touching `docs/getting-started/repl-guide.md` · touching `build.zig.zon`
+
+**Description:** `run-args-tests.sh` checks that `docs/README.md` names the
+`build.zig.zon` version, but not the sample output in these two guides, so the next
+version bump can leave them stale with every gate green.
+
+**Payment:** Extend the docs check in `scripts/run-args-tests.sh` to grep
+`Klar $zon_version` in `installation.md` and `Klar REPL v$zon_version` in `repl-guide.md`.
+
+**Found by:** /qa-review on chore/version-0.6.0, 2026-10-24 — test-checker; reviewer's
+reading, not re-verified.
+
+---
+
+## [ ] Debt 71: Windows `process_run` quoting lets `%NAME:old=new%` expand an environment variable
+
+**Status:** Open
+**Kind:** latent-defect
+**Where:** `src/codegen/emit.zig` `getOrDeclareProcRunQuoteArg` (Windows arm, the caret and
+`strpbrk` sets)
+**Due when:** touching `getOrDeclareProcRunQuoteArg` · the nightly Windows job runs a test with
+a `%` argument that holds a `:`
+
+**Description:** Bug 44's Windows arm writes `%` as `^%` so `%VAR%` becomes `%VAR^%`, an
+undefined name. cmd.exe's substitution forms `%NAME:old=new%` and `%NAME:~a,b%` end the name
+at the `:`, so the caret lands in the replacement text instead: `%OS:#=#%` is passed as
+`^%OS:#=#^%`, which cmd.exe expands to the value of `OS`. A caller-supplied argument can
+disclose any environment variable of the Klar process, and an expanded value holding `&` or
+`|` would run after the quoting. Windows only; POSIX quoting is not affected. Related: on
+Windows, an argument with a space now reaches cmd's `echo` as `"a b"` (quotes printed), and
+nothing pins Windows stdout for a quoted argument.
+
+**Payment:** Add `:` to both the caret set and the `strpbrk` pass-through set (the `memchr`
+length becomes 10), so the name always ends in `^`. The repro still needed: push
+`"%OS:#=#%"` in `test/native/process_run_args.kl` and run it on Windows (predicted exit 3,
+stdout showing `Windows_NT`).
+
+**Found by:** /qa-review on fix/bug-44-process-run-argv, 2026-10-26 — security-checker;
+reviewer's reading, not re-verified.
+
+---
+
+## [ ] Debt 72: `klar run`'s exit paths skip the frees their `defer`s promise
+
+**Status:** Open
+**Kind:** latent-defect
+**Where:** `src/main.zig` `runNativeFileWithOptions` (the `compat.exit` calls after the
+program's `waitpid`, around `src/main.zig:3926-3931`)
+**Due when:** touching `src/main.zig` `runNativeFileWithOptions` · `klar run` gains a
+leak-checking allocator on its exit path
+
+**Description:** `compat.exit` ends the process directly, so the `defer allocator.free(...)`
+calls for `run_dir` and `temp_path` never run. Nothing reports it today: termination goes
+through `std.c.exit`, which has no GPA leak check. A later change that returns instead of
+exiting, or checks for leaks at exit, would see the frees missing. `src/main.zig`
+`[correctness]` WATCH items came up on three branches.
+
+**Payment:** Free `run_dir` and `temp_path` (or move them to an arena) before each
+`compat.exit`, or return the status to `main` and exit there. The repro still needed: run
+`klar run` under a leak-checking allocator and see the two buffers reported.
+
+**Found by:** /qa-review on fix/bug-56-run-temp-dir, 2026-10-27 — code-reviewer (WATCH, also
+seen on fix-bug-49-exit-status and fix-ownership-move-tracking); reviewer's reading, not
+re-verified.
+
+---
+
+## [ ] Debt 73: `scripts/run-args-tests.sh` grows by one block per args test
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `scripts/run-args-tests.sh` (1058 raw lines after Bug 56)
+**Due when:** touching `scripts/run-args-tests.sh` · the file passes 1600 raw lines
+
+**Description:** Every args test adds a section to one script. It is still under the
+1600-line note line, but `[file-growth]` WATCH items on it came up on three branches
+(chore-version-0.6.0, fix-bug-118-string-to-string, fix/bug-56-run-temp-dir).
+
+**Payment:** Split the script by section into `scripts/args-tests/<topic>.sh` files sourced
+by `run-args-tests.sh`, with its shared helpers (`KLAR`, `TEST_DIR`, the pass/fail
+counters) in one common file.
+
+**Found by:** /qa-review on fix/bug-56-run-temp-dir, 2026-10-27 — file-size-checker (WATCH,
+seen in 3 branches); reviewer's reading, not re-verified.
 
 ---
 

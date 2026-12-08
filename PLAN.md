@@ -12,7 +12,9 @@ fixture runs and Bugs 15–59 from the `/qa-audit --calibrate klar-e7b54e7` run
 
 Current status: Next Up queue populated (2026-09-04); Phase 0 not started; Phase 1
 (stable v0.6.0 for an external performance trial) added 2026-10-17, cut set
-chosen 2026-10-17 (the "v0.6.0 cut set" group at the top of Next Up).
+chosen 2026-10-17 (the "v0.6.0 cut set" group at the top of Next Up). Next Up
+re-triaged 2026-10-24 to the three kinds (`plan-format.md` § Next Up): 36 lines moved to
+`BUG.md` Deferred entries, Phase 0 and `DEBT.md`; Phase 3 (Hardening & Debt) drains them.
 
 ## Next Up
 
@@ -21,6 +23,24 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
+- [x] Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
+      again, in the run before PR 82's 8M-stack fix merged —
+      https://github.com/PhilipLudington/Klar/actions/runs/40099558667 (found: nightly
+      2026-10-24) (completed 2026-10-24: already fixed by PR 82, 8bb8667, whose branch run
+      40027464427 was green on every job; main since then is docs only)
+- [x] Nightly CI red at 25bfe92 (Windows (full suite)) — selfhost checker parity
+      `many_params` exits non-zero with no output (`selfhost-too-strict`): a stack overflow.
+      Since f7cccf6 (Bug 5: every alloca in the entry block) the selfhost `checker_parity`
+      binary uses ~128K of stack per level of binary-expression nesting (~80K before), so
+      `many_params`' 8-term sum needs ~1M at -O0 (640K at 2950b09), and Windows gives the
+      main thread 1M where macOS/Linux give 8M. Reproduced on macOS with `ulimit -s 896`;
+      no lifetime markers are emitted, so no frame slots are shared —
+      https://github.com/PhilipLudington/Klar/actions/runs/39970742553 (found: nightly
+      2026-10-23). Fix: link every Windows Klar binary with an 8M main-thread stack, as
+      macOS and Linux give; frame shrinking with `llvm.lifetime` markers is Debt 57
+      (Philip, 2026-10-23; `docs/decisions/2026-10-23-windows-main-thread-stack.md`).
+      (completed 2026-10-23: every Windows link reserves an 8M main-thread stack, MSVC
+      `/STACK` and MinGW `--stack`)
 - [x] Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23) (completed 2026-10-23)
 - [ ] Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
 - [ ] Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. (Philip, 2026-10-23; same record)
@@ -143,23 +163,77 @@ in user programs first, then checker/contract correctness, then tooling, then de
       Check mutability in the binary-assign path; failing test first. (qa-audit 2026-09-05)
       (completed 2026-10-22: every `=` and `op=` target goes through `checkAssignTarget`,
       which refuses a bare `let` or parameter name; element and field writes are Bug 130)
-- [ ] Bug 49 — `build`/`check` exit 0 on failure at `e7b54e7` (`src/main.zig:3420`). Fix it
+- [x] Bug 49 — `build`/`check` exit 0 on failure at `e7b54e7` (`src/main.zig:3420`). Fix it
       directly: the failing test (a broken file, expect a non-zero exit from both commands) is
       the measurement; if it passes at HEAD, keep it as the regression test and close the
-      bug. (qa-audit 2026-09-04)
+      bug. (qa-audit 2026-09-04) (completed 2026-10-23, with Bug 77: every failure path of
+      `build` and `check` returns `error.CommandFailed`, which `main` turns into exit 1)
+- [x] Bug 44 — `process_run` space-joins `args` into one `popen` shell string, so argument
+      boundaries are lost and metacharacters execute (`src/codegen/emit.zig`
+      `emitProcessRun`). (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
+      (completed 2026-10-26: every argument is quoted for the shell by
+      `klar_procrun_quote_arg`; `cmd` stays a shell command line)
+- [x] Bug 56 — `klar run` writes its binary to the predictable `/tmp/klar-run-<seconds>`
+      without `O_EXCL` (`src/main.zig` `runNativeFileWithOptions`); a unique 0700 temp
+      directory. (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
+      The binary keeps its `klar-run` name, inside the new directory (code:
+      `src/main.zig:3779,3783`). Every path that deletes the binary today also removes the
+      directory, and a failed build removes it before returning (code:
+      `src/main.zig:3798-3830`). A temp directory that cannot be made fails the run with
+      exit 1, as the link into an unusable `/tmp` fails it today (code:
+      `src/main.zig:3797`; rule: `docs/decisions/2026-10-23-ownership-errors-exit-1.md`).
+      On macOS and Linux the directory goes under `$TMPDIR` when it is set and non-empty,
+      falling back to `/tmp` (Philip, 2026-10-27; decision:
+      `docs/decisions/2026-10-27-klar-run-temp-dir.md`). On Windows a uniquely named
+      directory under `%TEMP%` is enough; no owner-only permission list of its own
+      (Philip, 2026-10-27; same record).
+      (completed 2026-10-27: `klar run` builds into a fresh `klar-run-*` directory made by
+      `mkdtemp`, 0700, under `$TMPDIR` or `/tmp`; on Windows under `%TEMP%`)
+      Reviewed: 2026-10-27 fa6a00c0 (gaps 7, Philip 2)
+- [x] Bug 51 — a parse error in an imported module is swallowed by `catch continue` and the
+      build reports success (`src/main.zig`, four discovery loops); make it fatal, as the
+      test runner does. (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
+      Under `check --partial` an imported module's parse error is a diagnostic like the
+      entry file's: it sets `had_parse_errors`, discovery and the queries carry on, and the
+      run exits 1 at the end (code: `src/main.zig:4371-4372`, `:4642-4646`).
+      At a08a66d the command already exits 1 (Bug 49 made the follow-on "module '<name>'
+      not found" type error fatal), but discovery still swallows the parse error. Still
+      make discovery stop at the parse error, so the only error printed is the parse
+      error and the misleading "module not found" line goes away (Philip, 2026-10-27;
+      decision: `docs/decisions/2026-10-27-import-parse-error-stops-discovery.md`).
+      (completed 2026-10-27: every discovery loop, the test runner's included, goes
+      through `discoverModules`, which stops at the first module that fails to parse)
+      Reviewed: 2026-10-27 e723e687 (gaps 1, Philip 0)
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
-- [ ] Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
+- [x] Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
       (`src/ownership/checker.zig` `analyzeVar`, where `analyzeLet` does), so both names
       share one String and `klar check` passes. Lands before the design below, which
       relies on the checker refusing a use after a move; Bugs 52 (build skips the
       ownership pass) and 49 (`check` exits 0 on failure) are the other two gaps.
-      (found: PR 65 side note, 2026-10-18)
-- [ ] Design — explicit move/clone: write a design section (docs/design/) making a
+      (found: PR 65 side note, 2026-10-18) (completed 2026-10-23: `let` and `var`
+      initializers both go through `moveInitializer`; a plain `b = a` assignment is Bug 135)
+- [x] Design — explicit move/clone: write a design section (docs/design/) making a
       move or a copy of a non-Copy value explicit at the use site, with keywords
       `move a` and `clone a`; `clone` dispatches to the `Clone` trait the way `==`
       does to `Eq`, and calling `a.clone()` directly becomes an error. No code until
-      Philip approves the design. (Philip, 2026-10-18)
+      Philip approves the design. (Philip, 2026-10-18) (completed 2026-10-24:
+      `docs/design/explicit-move-clone.md`, status Proposed, with four open questions in
+      its § 8; writing it found Bugs 136 and 137; § 8 Q1–Q4 answered 2026-10-24,
+      `docs/decisions/2026-10-24-move-clone-open-questions.md`); approved 2026-10-24
+      (`docs/decisions/2026-10-24-move-clone-approved.md`)
+- [x] Ownership move tracking — Bugs 135, 137, 132: move/clone rollout step 1
+      (`docs/design/explicit-move-clone.md` § 7), the § 6 move-checker prerequisites in
+      `src/ownership/checker.zig`. Bug 136 waits: its receiver half for step 2¾, its
+      argument half for step 2½ and a selfhost migration to `ref` parameters (Philip,
+      2026-10-24: it alone made 10 selfhost files fail `klar check`;
+      `docs/decisions/2026-10-24-bug136-argument-half-deferred.md`). Bugs 52 and 45, the
+      other § 6 prerequisites, keep their own lines (CLI, driver and LSP; Three-backend
+      contract). (Philip, 2026-10-24: design approved) (completed 2026-10-24: `if` and
+      `match` branches merge their move states and a branch ending in `return` keeps its
+      moves to itself; `=` moves its value and re-owns its target; Copy comes from the
+      type checker's resolved type, so aliases and `string` are Copy; every selfhost file
+      passes `klar check`)
 
 **Crashes and wrong results in running programs**
 - [x] Native channels — Bug 90: a `Sender` reached by an index (`txs[0].send(v)`) or a `for`
@@ -229,120 +303,58 @@ in user programs first, then checker/contract correctness, then tooling, then de
       runs live in the unit tests (`src/vm_gc_test.zig`); the runner flag stays the Phase 0 task
       (departed: collect at safe points, not temp-root each caller). (qa-audit 2026-09-04)
       (completed 2026-09-26)
-- [ ] Bug 122 — native `true.to_string()` is `"1"` and `false.to_string()` is `"0"`: an `i1`
-      receiver takes the integer arm of `emitMethodCall` (`src/codegen/emit.zig`, the
-      `LLVMIntegerTypeKind` fallback) and is formatted as a number. (found:
-      fix/bug-118-string-to-string, 2026-10-20)
 - [ ] Bug 18 — VM carries no integer width: i128 arithmetic + no-op `.trunc#` (`src/vm.zig:1292`,
-      `:1381`); carry the declared width in the value or opcode. (qa-audit 2026-09-04)
+      `:1381`); carry the declared width in the value or opcode. (blocks Phase 0: the
+      three-backend parity test, seeded with this trigger) (qa-audit 2026-09-04)
 - [ ] Bugs 19 + 20 — interpreter `%` is Euclidean (`src/interpreter.zig:749,769`) and `len`
-      is tagged `usize` (`:2818`, `:1177`). One branch. (qa-audit 2026-09-04)
+      is tagged `usize` (`:2818`, `:1177`). One branch. (blocks Phase 0: the three-backend
+      parity test, seeded with these triggers) (qa-audit 2026-09-04)
 - [ ] Bug 21 — interpreter `checkedAdd/Sub/Mul` overflow i128 before their own check
-      (`src/interpreter.zig:786`); `@addWithOverflow`. (qa-audit 2026-09-04)
+      (`src/interpreter.zig:786`); `@addWithOverflow`. (crash: the interpreter panics)
+      (qa-audit 2026-09-04)
 - [ ] Bugs 60 + 61 + 62 — VM pattern matching is unimplemented but runs: `op_match_variant`
       always pushes true (`src/vm.zig:966`), `op_is_type` emitted with no operand while the VM
       reads two bytes (`src/compiler.zig:966`, `src/vm.zig:882`), or-pattern success jump never
       patched (`src/compiler.zig:1503`). One branch: implement variant/type matching in the VM
-      or refuse them at compile time; patch every `end` jump. (qa-audit 2026-09-05)
-- [ ] Bug 64 — HTTP stdlib uses codepoint `len()` where bytes are meant: `Content-Length`
-      (`stdlib/http_client.kl:196`, `http_server.kl:281`), `slice(…, data.len())` body bounds, and
-      `find_str_in`'s search limit. `byte_len()` at each site; a module test with a non-ASCII body
-      first. (qa-review calibration 2026-09-06)
+      or refuse them at compile time; patch every `end` jump. (crash: Bug 62 runs the VM off
+      the chunk) (qa-audit 2026-09-05)
 - [ ] Bug 48 — REPL resets the AST arena every line while function bodies point into it
-      (`src/repl.zig:228`); declarations get a non-reset arena. (qa-audit 2026-09-04)
-- [ ] Bug 47 — `substring` returns `""` when `end` exceeds the count, both runtimes
-      (`src/vm.zig:1601`, `src/interpreter.zig:1347`); clamp. (qa-audit 2026-09-04)
-- [ ] Bug 6 — x86_64 macOS `stat`/`readdir` declared unversioned while offsets are the
-      `$INODE64` layout. (qa-review 2026-09-03)
-- [ ] Bug 13 — `fcntl` declared non-variadic; `FD_CLOEXEC`/`O_NONBLOCK` silently not set on
-      arm64 macOS (`emit.zig:29236`); declare variadic + native test. (qa-review 2026-09-03)
-- [ ] Bug 8 — `tcp_write` to a closed peer kills the process with SIGPIPE. (qa-review 2026-09-03)
+      (`src/repl.zig:228`); declarations get a non-reset arena. (crash: use-after-free)
+      (qa-audit 2026-09-04)
+- [ ] Bug 8 — `tcp_write` to a closed peer kills the process with SIGPIPE. (crash)
+      (qa-review 2026-09-03)
 
 **Checker correctness (programs the checker should refuse or type differently)**
-- [ ] Bug 22 — `checkTypeCast` accepts string ↔ numeric and narrowing under `.as#`
-      (`src/checker/expressions.zig:861`). (qa-audit 2026-09-04)
-- [ ] Bug 23 — match arms bind into the enclosing scope (`src/checker/statements.zig:53`);
-      push a scope per arm. (qa-audit 2026-09-04)
-- [ ] Bug 24 — `impl` blocks checked in pass 3, methods invisible to bodies declared above
-      them (`src/checker/checker.zig:5791`); register signatures in pass 2. (qa-audit 2026-09-04)
-- [ ] Bug 25 — `appendTypeName` mangles most types as `"unknown"`, instantiations collide
-      (`src/checker/checker.zig:2838`). (qa-audit 2026-09-04)
-- [ ] Bugs 26 + 28 — compound assignment and bitwise ops never compare operand types
-      (`src/checker/expressions.zig:406`, `:476`; `statements.zig:95`). One branch. (qa-audit 2026-09-04)
-- [ ] Bugs 27 + 29 + 30 — trait machinery: `Self` checked only at index 0 (`methods.zig:198`),
-      completeness against the union of impl blocks (`declarations.zig:887`), `.default()` on a
-      variable (`method_calls.zig:69,157`). One branch. (qa-audit 2026-09-04)
-- [ ] Bug 32 — literal patterns always `i32`/`f64` (`src/checker/patterns.zig:222`); pass the
-      expected type. (qa-audit 2026-09-04)
-- [ ] Bug 31 — `@sizeOf` no padding, `i128` = 8 (`src/checker/builtins_check.zig:675`). (qa-audit 2026-09-04)
-- [ ] Bug 33 — no match-exhaustiveness pass; decide whether it is planned or a regression,
-      then implement or record the decision on the bug. (qa-audit 2026-09-04)
+- [ ] Bug 31 — `@sizeOf` no padding, `i128` = 8 (`src/checker/builtins_check.zig:675`).
+      (crash: a write sized by it overruns) (qa-audit 2026-09-04)
 - [ ] Bug 36 — `@fn_ptr(builtin)` yields a null pointer (`builtins_check.zig:523`,
-      `emit.zig:14456`); reject in the checker. (qa-audit 2026-09-04)
+      `emit.zig:14456`); reject in the checker. (crash: the C side calls NULL)
+      (qa-audit 2026-09-04)
 
 **Three-backend contract**
-- [ ] Bugs 35 + 14 — the checker registers fifteen builtins no runtime backend implements,
-      and the builtin name list lives in four places with a dead fifth
-      (`src/checker/checker.zig:933`, `src/codegen/builtins.zig`); one shared table that
-      every backend reads, stub or reject per backend. (qa-audit 2026-09-04)
 - [ ] Bugs 41 + 42 — `parse_int`/`parse_float` grammar and `debug` float form differ per
-      backend (`emit.zig:17432`, `vm_builtins.zig:427`). One branch, one grammar. (qa-audit 2026-09-04)
+      backend (`emit.zig:17432`, `vm_builtins.zig:427`). One branch, one grammar. (blocks
+      Phase 0: the three-backend parity test, seeded with these triggers) (qa-audit 2026-09-04)
 - [ ] Bug 40 — native `debug` primitive: truncating 64-byte buffer, dangling alloca pointer,
-      sign-extended unsigned (`src/codegen/emit.zig:15398`). (qa-audit 2026-09-04)
-- [ ] Bug 43 — VM `readline`/`type_of`/`debug` strings allocated outside the GC
-      (`src/vm_builtins.zig:163,342,398`); `createGC`. (qa-audit 2026-09-04)
-- [ ] Bug 44 — `process_run` shell-joins its args through `popen` (`emit.zig:27365`); real
-      argv via the Phase 6 spawn path. (qa-audit 2026-09-04)
-- [ ] Bugs 7 + 9 + 10 + 11 + 12 — the Fixture 4 `Investigating` set: native runner never
-      enforces two exit codes, `process_read_stdout` guard, `process_wait` double-close,
-      `parse_int` stdlib vs checker declaration, `fs_read_to_string` unchecked `ftell`. Run each
-      repro, close or fix. (qa-review 2026-09-03)
+      sign-extended unsigned (`src/codegen/emit.zig:15398`). (crash: the dangling pointer)
+      (qa-audit 2026-09-04)
 - [ ] Bug 45 — `env_get` `strdup` into a Copy `string` (`emit.zig:26961`); first check whether
-      the HEAD return type is owned, then fix or close. (qa-audit 2026-09-04)
-- [ ] Bugs 37 + 38 — wasm32: `usize` lowered as `i64` (`emit.zig:37806`), unsupported-builtin
-      trap leaves the builder after a terminator (`:887`). One branch. (qa-audit 2026-09-04)
-- [ ] Bug 39 — `fs_read_string` truncates the size to `i32` unchecked (`emit.zig:26301`). (qa-audit 2026-09-04)
+      the HEAD return type is owned, then fix or close. (Philip, 2026-10-24: keeps its line,
+      a move/clone § 6 prerequisite) (qa-audit 2026-09-04)
 - [ ] Bug 46 — `operandBytes(.op_closure)` ignores upvalue descriptors; `disasm` desyncs
-      (`src/bytecode.zig:491`). (qa-audit 2026-09-04)
+      (`src/bytecode.zig:491`). (crash: `klar disasm` can panic) (qa-audit 2026-09-04)
 
 **CLI, driver and LSP**
-- [ ] Bug 50 — `run --interpret`/`--vm` discard `main`'s return (`src/main.zig:1087`, `:6149`). (qa-audit 2026-09-04)
-- [ ] Bug 51 — imported-module parse failure `catch continue`, four pipelines
-      (`src/main.zig:1198,3086,4460,6009`); fatal, as the test runner does. (qa-audit 2026-09-04)
+- [x] Bug 142 — `klar check --scope-at` on a file with no imports panics ("Invalid free",
+      exit 134): the scope slice comes from the checker's arena and `checkFile` frees it
+      with the general-purpose allocator (`src/main.zig:4567`). (crash)
+      (found: fix/bug-51-import-parse-error, 2026-10-27) (completed 2026-10-27, qa-fix)
 - [ ] Bug 52 — ownership analysis only in `check`, entry module only (`src/main.zig:4645`);
-      run it in every pipeline over every module. (qa-audit 2026-09-04)
-- [ ] Bug 55 — LSP workspace containment is a bare `startsWith`, absent without `rootUri`
-      (`src/lsp.zig:434`). (qa-audit 2026-09-04)
-- [ ] Bug 56 — predictable `/tmp/klar-run-<seconds>` temp binary (`src/main.zig:3774`);
-      unique 0700 directory. (qa-audit 2026-09-04)
-- [ ] Bug 59 — `build`/`run` ignore unknown flags (`src/main.zig:648` region); same error
-      branch as `check`/`test`. (qa-audit 2026-09-04)
+      run it in every pipeline over every module. (Philip, 2026-10-24: keeps its line, a
+      move/clone § 6 prerequisite) (qa-audit 2026-09-04)
 - [ ] Bugs 54 + 57 — `klar update` deletes `klar.lock` first (`src/main.zig:6464`); git
-      dependencies silently skipped (`:6375`). One branch. (qa-audit 2026-09-04)
-- [ ] Bug 58 — `--emit-ir` lowers only the entry module (`src/main.zig:3221`). (qa-audit 2026-09-04)
-- [ ] Bug 53 — `--include-source` never emits for `test_decl` (`src/main.zig:436`). (qa-audit 2026-09-04)
-
-**Debt — File Growth (Limit band at `949fc4c`, measured by qa-audit 2026-09-04; seam TBD for all)**
-- [ ] Extract `src/codegen/emit.zig` (27,265 code / 38,876 raw, 27× the Limit) — the builtin
-      emitters (`emitFs*`, `emitProcess*`, `emitEnv*`, `emitTcp*`, `emitHttp*`), the
-      `getOrDeclare*` libc bindings (88+), and the `debug`/`typeToLLVM` families are three
-      natural files; start with the libc bindings. (ledger 2026-09-04)
-- [ ] Extract `src/main.zig` (6,390 code) — one file per subcommand pipeline
-      (`build`, `run`, `check`, `test`, `pkg`). (ledger 2026-09-04)
-- [ ] Extract `src/checker/checker.zig` (4,548 code) — `initBuiltins` (1,300+ lines) to its own
-      file, which is also where Bugs 35 + 14's shared table would live. (ledger 2026-09-04)
-- [ ] Extract `src/parser.zig` (3,593 code) — declarations vs expressions vs types. (ledger 2026-09-04)
-- [ ] Extract `src/interpreter.zig` (2,644 code) — builtins and `evalMethodCall` out. (ledger 2026-09-04)
-- [ ] Extract `src/checker/method_calls.zig` (2,219 code) — `checkBuiltinMethod` (2,170 lines)
-      by receiver family. (ledger 2026-09-04)
-- [ ] Extract `src/formatter.zig` (1,798 code). (ledger 2026-09-04)
-- [ ] Extract `src/vm.zig` (1,684 code) — `run` (749 lines) and the string/array method
-      dispatch. (ledger 2026-09-04)
-- [ ] Extract `stdlib/yaml.kl` (1,499 code) and `stdlib/toml.kl` (1,353 code). (ledger 2026-09-04)
-- [ ] Extract `src/ast_from_json.zig` (1,330), `src/compiler.zig` (1,220),
-      `src/interop/kira_manifest.zig` (1,212), `src/lsp.zig` (1,193), `src/types.zig` (1,131),
-      `src/meta_query.zig` (1,084), `src/ast.zig` (1,018) — all just over the Limit; take each
-      when a bug branch touches it. (ledger 2026-09-04)
+      dependencies silently skipped (`:6375`). One branch. (data loss: the user's lock file)
+      (qa-audit 2026-09-04)
 
 ## Phase 0: Regression floor for the backlog
 
@@ -409,20 +421,25 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
-      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
+      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
 - [ ] Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
       run is green.
-- [ ] Make the version agree: `build.zig.zon` and `src/version.zig` at 0.6.0, and
-      `klar --version`, the REPL banner and the LLVM producer string all print it.
+- [x] Make the version agree: `build.zig.zon` at 0.6.0, and `klar --version`, the REPL
+      banner, the LLVM producer string and the LSP `serverInfo` all print it (departed:
+      `src/version.zig` reads the version from `build.zig.zon` through `build_options`
+      instead of keeping its own copy) (completed 2026-10-24)
 - [ ] Write the v0.6.0 `CHANGELOG.md` entry from `v0.5.0..<cut>`. In the same commit,
       delete the stray first line of `CHANGELOG.md` ("Now I have enough context. Let me
       compose the changelog.") and correct the v0.5.0 date (entry says 2026-01-28, tag is
       2026-03-16). The public v0.5.0 GitHub release body opens with the same stray line;
       fix it when publishing v0.6.0.
 - [ ] Known issues: list every open `BUG.md` entry a native-backend program can hit, one
-      line each, in the release notes.
+      line each, in the release notes. Include Bug 132
+      (`klar check` reports false use-after-move after an early return or a loop
+      reassignment, and exits 1) even though native builds skip the ownership pass
+      (Philip, 2026-10-23; docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md).
 - [ ] Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native
       `-O2`, and record each result with the machine, OS, Zig and LLVM versions in
       `docs/benchmarks/v0.6.0.md`, so the trial's numbers have something to compare to.
@@ -504,6 +521,23 @@ application-language peers; C and Rust the performant ones. Decision record:
       language than of Klar, so
       Klar runs get `docs/AI-GUIDE.md` in context, and a second Klar arm without it shows
       how much the guide is doing.
+      Three more metrics (Workflow mail `ai-eval-error-kinds`, 2026-11-14; Philip chose
+      to file them, 2026-11-14): (1) each failed build's compiler errors sorted by kind,
+      per language: unknown name or import, missing method or field, type mismatch,
+      unsatisfied trait or interface, ownership or borrow, other; this separates "Klar is
+      hard to write" (a language-design fix) from "the model does not know Klar's API" (a
+      guide, tooling or error-message fix); (2) "compiled but failed hidden tests" as its
+      own bucket apart from build failures, since Klar's claim over Go and C# lives there;
+      (3) the ratio of reads and searches to edits in each run's tool calls, which should
+      drop for Klar if the `meta` layer works. Evidence: Stephen Toub, "Migrating the
+      GitHub Copilot runtime to Rust, using Copilot", GitHub Blog, 2026-09-16 (of 8,678
+      rustc errors: 37% name/import, 22% missing method/field, 14% type mismatch, 11%
+      trait bound, 1.7% ownership; agents read about 10× as often as they edited; his
+      caveat: a port from a garbage-collected language keeps ownership errors low, and
+      Bun's Zig-to-Rust port, https://bun.com/blog/bun-in-rust, shows the opposite).
+      While writing the method, check whether Klar has a debug-only construct that can
+      erase a side effect in release builds (Bun lost one inside `debug_assert!`); if it
+      does, that is a `BUG.md` entry, not part of this task.
 - [ ] Write the task set and its hidden tests; check each test set against a hand-written
       reference solution in at least one language before any agent sees the task.
 - [ ] Build `benchmarks/ai-eval/run.sh` and run one task × every language × one repeat
@@ -518,6 +552,26 @@ Each task's hidden tests pass on its reference solution and fail on an empty pro
 re-running one recorded agent output through the scorer gives the same scores; the dry
 run's transcripts show each language got the same prompt and limits; the results page
 shows every number in the method, including the ones where Klar loses.
+
+---
+
+## Phase 3: Hardening & Debt
+
+**Goal:** Drain the two ledgers: every `BUG.md` entry marked Deferred fixed, every open
+`DEBT.md` entry paid.
+**Estimated Effort:** open-ended; sized by the ledgers when the phase starts
+
+### Deliverables
+- No `BUG.md` entry carrying `**Deferred:**`.
+- No open `DEBT.md` entry.
+
+### Tasks
+- [ ] Fix every `BUG.md` entry marked Deferred.
+- [ ] Pay every open `DEBT.md` entry.
+
+### Testing Strategy
+Each fix follows `bug-format.md`'s two commits and each payment its entry's `Payment:`;
+`./run-tests.sh` green after each.
 
 ---
 
@@ -536,3 +590,4 @@ because its two suites are what those branches' failing tests plug into. Phase 1
 starts once its cut set is chosen; until the tag it takes priority over the rest of
 Next Up, which resumes on `main` after the tag. Phase 2 (AI-use comparison) starts after
 the tag; its method document comes first, since every later task depends on it.
+Phase 3 (Hardening & Debt) is last: it drains the Deferred bugs and the open debt.

@@ -100,6 +100,8 @@ an entry block before the fix).
 ## [ ] Bug 6: x86_64 macOS — `stat` / `readdir` are declared with the unversioned symbols while the field offsets come from the `$INODE64` layout
 
 **Status:** Open
+**Deferred:** after v0.6.0 — wrong field values on x86_64 macOS only, which no v0.6.0
+binary targets; re-triaged out of Next Up 2026-10-24
 
 **Description:** `getOrDeclareStat` (`src/codegen/emit.zig:31636` at HEAD) declares the
 C symbol `stat` on every non-Windows target, and the `readdir` declaration likewise. The
@@ -137,6 +139,8 @@ Zig-compiled runtime shim so the C header does the mapping.
 ## [ ] Bug 7: Native test runner never enforces the exit code of `process_spawn` and `tcp_basic`
 
 **Status:** Open
+**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
+each"; re-triaged out of Next Up 2026-10-24
 
 **Description:** `scripts/run-native-tests.sh` decides pass/fail with `get_expected`
 (`:80-130` at HEAD `09b3b9b`), a hand-maintained `case` that falls through to
@@ -220,6 +224,8 @@ UDP `sendto` in the Phase 9 builtins needs the same check.
 ## [ ] Bug 9: `process_read_stdout` lacks the `max_bytes > 0` guard that `tcp_read` has
 
 **Status:** Investigating
+**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
+each"; re-triaged out of Next Up 2026-10-24
 
 **Description:** `emitTcpRead` rejects `max_bytes <= 0` with `Err` before allocating
 (`src/codegen/emit.zig:29656-29668` at HEAD, the Phase 6 L7 hardening) and `udp_recv`
@@ -253,6 +259,8 @@ Fix if confirmed: copy the `tcpr.max_ok` guard.
 ## [ ] Bug 10: `process_wait` closes the fds of a by-value `ProcessHandle` that nothing marks consumed — a second wait closes recycled descriptors
 
 **Status:** Investigating
+**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
+each"; re-triaged out of Next Up 2026-10-24
 
 **Description:** `ProcessHandle { pid, stdout_fd, stderr_fd }` is a Copy struct
 (`is_copy = true` in the checker). `emitProcessWait` closes `stdout_fd` and `stderr_fd`
@@ -286,6 +294,8 @@ closing and guard every close/read on `fd >= 0`.
 ## [ ] Bug 11: `stdlib/string.kl` declares `parse_int` as `Result#[i64, ParseError]` while the checker's builtin is `?i64`
 
 **Status:** Investigating
+**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
+each"; re-triaged out of Next Up 2026-10-24
 
 **Description:** `stdlib/string.kl:33` at HEAD declares
 `pub fn parse_int(s: string) -> Result#[i64, ParseError]` with an empty "built-in
@@ -315,6 +325,8 @@ not. Fix if confirmed: make the stdlib declaration match the builtin (`?i64`) or
 ## [ ] Bug 12: `fs_read_to_string` uses `ftell`'s result unchecked — a directory path makes it `malloc(0)` and `fread` `(size_t)-1` bytes
 
 **Status:** Investigating
+**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
+each"; re-triaged out of Next Up 2026-10-24
 
 **Description:** `emitFsReadToString` (`src/codegen/emit.zig:~24597-24606` at HEAD)
 does `fseek(f, 0, SEEK_END)`, `ftell(f)`, `fseek(f, 0, SEEK_SET)`, then
@@ -344,6 +356,8 @@ not. Fix if confirmed: branch to `Err` when `ftell < 0` and when `malloc` return
 ## [ ] Bug 13: `fcntl` is declared non-variadic — on arm64 macOS the flags argument is read from the wrong place, so `FD_CLOEXEC` and `O_NONBLOCK` are silently not set
 
 **Status:** Open
+**Deferred:** after v0.6.0 — networking, which Philip left out of the v0.6.0 cut set
+(2026-10-17), and no hang has been measured; re-triaged out of Next Up 2026-10-24
 
 **Description:** `getOrDeclareFcntl` (`src/codegen/emit.zig:29236-29239` at HEAD;
 `:27249-27252` in `20a5a3e`) declares `int fcntl(int, int, ...)` as a fixed three-argument
@@ -383,6 +397,8 @@ declarations, and add a native test that sets `O_NONBLOCK` and reads an idle soc
 ## [ ] Bug 14: `src/codegen/builtins.zig` is dead code — nothing imports it, and the builtin name list now exists in four places
 
 **Status:** Open
+**Deferred:** after v0.6.0 — dead code, no wrong behavior; rides Bug 35's shared builtin
+table; re-triaged out of Next Up 2026-10-24
 
 **Description:** Every `@import("builtins.zig")` in the tree resolves to
 `src/checker/builtins.zig` (`src/checker/checker.zig:22`, `src/checker/mod.zig:32`);
@@ -614,6 +630,8 @@ CRITICAL `[correctness]`; verified by reading at both commits. Fix: `@addWithOve
 ## [ ] Bug 22: Checker — `checkTypeCast` accepts any primitive-to-primitive `.as#[T]`, including `string` ↔ numeric and narrowing casts
 
 **Status:** Open
+**Deferred:** after v0.6.0 — the checker accepts a program that then fails with a runtime
+error, not a crash; re-triaged out of Next Up 2026-10-24
 
 **Description:** `checkTypeCast` (`src/checker/expressions.zig:861-880` at HEAD, `:815-835`
 at `e7b54e7`) allows every numeric→numeric pair and then every primitive→primitive pair.
@@ -640,6 +658,8 @@ pairs the backends implement, and route narrowing to `.to#`/`.trunc#`.
 ## [ ] Bug 23: Checker — match arms bind their patterns into the enclosing scope
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash or data loss; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** `checkMatchStmt` (`src/checker/statements.zig:53` at HEAD, `:53-62` at
 `e7b54e7`) calls `checkPattern` per arm without pushing a scope; `checkFor` (`:244`) pushes
@@ -664,6 +684,8 @@ around pattern + guard + body.
 ## [ ] Bug 24: Checker — `impl` blocks are registered in pass 3 beside function bodies, so a body declared above its `impl` cannot see the methods
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a valid program is refused with a clear error; re-triaged out
+of Next Up 2026-10-24
 
 **Description:** `checkModule` registers types in pass 1 and function signatures in pass 2,
 then dispatches `.impl_decl => self.checkDecl(decl)` in pass 3 interleaved with function
@@ -690,6 +712,8 @@ signatures in pass 2.
 ## [ ] Bug 25: Checker — `appendTypeName` mangles lists, maps, sets, results, functions and more as `"unknown"`, so distinct instantiations share one mangled name
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash measured; Phase 1's Known issues
+lists it; re-triaged out of Next Up 2026-10-24
 
 **Description:** `appendTypeName` (`src/checker/checker.zig:2838` at HEAD, `:2281` at
 `e7b54e7`) has cases for primitives, optional, array, slice, rc, tuple and
@@ -714,6 +738,8 @@ tag distinctly.
 ## [ ] Bug 26: Checker — compound assignment checks only "both numeric", never that the operand types match
 
 **Status:** Open
+**Deferred:** after v0.6.0 — the checker accepts a program that then fails at runtime or in
+LLVM, not a crash; re-triaged out of Next Up 2026-10-24
 
 **Description:** `.add_assign` and friends in `checkBinary` (`src/checker/expressions.zig:406`
 at HEAD, `:355` at `e7b54e7`) and the statement form (`statements.zig:95` / `:88`) test
@@ -737,6 +763,8 @@ hint; the interpreter returns `TypeError`, native emits `add` on mismatched type
 ## [ ] Bug 27: Checker — `verifyMethodSignature` checks `Self`/`&Self` parameters only at index 0
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash or data loss; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** In `src/checker/methods.zig` (`:180` and `:198` at HEAD, `:198` at
 `e7b54e7`) every Self and reference-to-Self check sits inside `if (idx == 0)`, followed by
@@ -759,6 +787,8 @@ hint; the interpreter returns `TypeError`, native emits `add` on mismatched type
 ## [ ] Bug 28: Checker — bitwise operators never compare their operand types
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash or data loss; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** The `.bit_and, .bit_or, .bit_xor, .shl, .shr` arm
 (`src/checker/expressions.zig:476` at HEAD, `:430` at `e7b54e7`) requires each side to be
@@ -781,6 +811,8 @@ must match exactly (no implicit conversions)".
 ## [ ] Bug 29: Checker — trait completeness is checked against the union of every `impl` block for the type
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash or data loss; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** `checkImpl` reads `tc.struct_methods.get(struct_name)`
 (`src/checker/declarations.zig:887` at HEAD, `:830` at `e7b54e7`) — the accumulated
@@ -804,6 +836,8 @@ registered by this `impl_decl`.
 ## [ ] Bug 30: Checker — `.default()` is intercepted for any identifier receiver, and a *variable* of struct type passes as the type
 
 **Status:** Open
+**Deferred:** after v0.6.0 — checker correctness, no crash or data loss; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** `checkStaticConstructor` intercepts every `.default()` call
 (`src/checker/method_calls.zig:69` at HEAD, `:68` at `e7b54e7`) and `checkDefaultConstructor`
@@ -849,6 +883,8 @@ round the total to the alignment; size `i128` as 16.
 ## [ ] Bug 32: Checker — literal patterns are always typed `i32`/`f64`, ignoring the expected type
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a valid program is refused with a clear error; re-triaged out
+of Next Up 2026-10-24
 
 **Description:** `checkLiteralPattern` (`src/checker/patterns.zig:222` at HEAD, `:220` at
 `e7b54e7`) returns `i32Type()` for every int literal and `f64Type()` for every float,
@@ -870,6 +906,8 @@ for expressions.
 ## [ ] Bug 33: Checker — no match-exhaustiveness check exists; the `exhaustiveness` error kind is declared and never raised
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a missed arm fails with a runtime `PatternMatchFailed`, not a
+crash, and whether the check is planned is still open; re-triaged out of Next Up 2026-10-24
 
 **Description:** `checker.zig:89` (HEAD; `:88` at `e7b54e7`) declares an `exhaustiveness`
 error kind; no site raises it, and `checkMatchStmt` walks the arms without comparing them
@@ -939,6 +977,8 @@ and the runner's `enum_payload_offsets` IR check on the same file.
 ## [ ] Bug 35: Checker registers fifteen builtins that neither the VM nor the interpreter implements — `fs_exists` type-checks and dies with `UndefinedVariable` on the default backend
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a clear runtime error, and only off the native backend (the
+default since); re-triaged out of Next Up 2026-10-24
 
 **Description:** `initBuiltins` registers `dbg` (`src/checker/checker.zig:933` at HEAD),
 `type_name` (`:954`), `stdout`/`stderr`/`stdin`, and all ten `fs_*` functions (`:1837`
@@ -988,6 +1028,8 @@ HIGH `[error-handling]`; verified by reading at both commits. Fix: reject builti
 ## [ ] Bug 37: Codegen — `typeToLLVM` lowers `usize`/`isize` and slice lengths to `i64` unconditionally while its siblings use pointer width (wasm32)
 
 **Status:** Open
+**Deferred:** after v0.6.0 — wasm32 only, which the v0.6.0 trial does not target;
+re-triaged out of Next Up 2026-10-24
 
 **Description:** `typeToLLVM` maps `.isize_, .usize_` to `int64` (`src/codegen/emit.zig:37806`
 at HEAD, `:31032` at `e7b54e7`) and the slice struct to `{ptr, i64}`, while
@@ -1011,6 +1053,8 @@ HIGH `[correctness]`; verified by reading at both commits. Fix: route every site
 ## [ ] Bug 38: Codegen — `emitWasmUnsupportedTrap` emits `unreachable` and returns with the builder still in that block, so the caller appends after a terminator
 
 **Status:** Open
+**Deferred:** after v0.6.0 — wasm32 only, and a build-time verifier error rather than a
+running program's crash; re-triaged out of Next Up 2026-10-24
 
 **Description:** `emitWasmUnsupportedTrap` (`src/codegen/emit.zig:887-899` at HEAD,
 `:698-711` at `e7b54e7`) calls `puts`, `buildUnreachable()`, and returns a dummy `i32 0`
@@ -1034,6 +1078,8 @@ block after the `unreachable`.
 ## [ ] Bug 39: Codegen — `fs_read_string` truncates the `ftell` size to `i32` for `String.len` with no range check
 
 **Status:** Open
+**Deferred:** after v0.6.0 — needs a file over 2 GB, and no crash has been measured;
+Phase 1's Known issues lists it; re-triaged out of Next Up 2026-10-24
 
 **Description:** `emitFsReadString` (`src/codegen/emit.zig:26301` at HEAD, `:24198` at
 `e7b54e7`) stores `LLVMBuildTrunc(file_size, i32)` as the length and `+1` as the capacity.
@@ -1125,6 +1171,8 @@ HIGH `[correctness]`; verified by reading at both commits. Fix: pick one form fo
 ## [ ] Bug 43: VM — `readline`, `type_of` and `debug` build their result with the non-GC `ObjString.create`, so the strings leak
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a VM leak, no crash or data loss; re-triaged out of Next Up
+2026-10-24
 
 **Description:** `src/vm_builtins.zig:163` (`readline`), `:342` (`type_of`) and `:398`
 (`debug`) at HEAD (`:149`, `:328`, `:384` at `e7b54e7`) call `ObjString.create(allocator, …)`
@@ -1143,9 +1191,11 @@ HIGH `[resources]`; verified by reading at both commits. Fix: `createGC`.
 
 ---
 
-## [ ] Bug 44: `process_run` space-joins `cmd` and `args` into one `popen` shell string — argument boundaries are lost and metacharacters execute
+## [x] Bug 44: `process_run` space-joins `cmd` and `args` into one `popen` shell string — argument boundaries are lost and metacharacters execute
 
-**Status:** Open
+**Status:** Fixed
+
+**System:** native process_run — `emitProcessRun` in `src/codegen/emit.zig`
 
 **Description:** `emitProcessRun` (`src/codegen/emit.zig:27215`, `popen` at `:27365` at HEAD;
 `:24928`/`:25065` at `e7b54e7`) builds `"<cmd> <arg1> <arg2>…"` and hands it to `popen`,
@@ -1163,6 +1213,17 @@ Raised by every `/qa-review` run over this commit since 2026-09-01; never filed.
 HIGH `[security]`; verified by reading at both commits. Fix: `posix_spawn`/`execvp` with a
 real argv (the Phase 6 `process_spawn` path may already be the model).
 
+**Fix:** `emitProcessRun` appends each argument through `klar_procrun_quote_arg`
+(`getOrDeclareProcRunQuoteArg`, `src/codegen/emit.zig`), which quotes it for the shell
+`popen` starts: `'…'` with `'` as `'\''` on POSIX; on Windows, unchanged when nothing in it
+needs quoting, else `^"…^"` with MSVCRT backslash rules and a `^` before each cmd.exe
+metacharacter. `cmd` stays a shell command line, passed as written: the existing callers
+(`"exit 1"`, `awk '…'`, `selfhost/main.kl`'s `klar_bin + " dump-ast"`) rely on that, so the
+suggested `execvp` with a real argv was not taken. The Windows arm is checked only by a
+cross-compile here; the nightly Windows job runs the test.
+
+**Test:** `test/native/process_run_args.kl`
+
 ---
 
 ## [ ] Bug 45: `env_get` returns a `strdup`'d buffer typed as the Copy primitive `string`, so nothing frees it
@@ -1174,7 +1235,10 @@ real argv (the Phase 6 `process_spawn` path may already be the model).
 `?string`; `string` is a Copy primitive (`types.zig` `isCopyType`), so no drop is ever
 emitted. Same shape as the `ProcessOutput.stdout` leak fixed in `144d17f`. **To settle:**
 whether the checker's `env_get` return type at HEAD is still the primitive `string` or
-became an owned `String` — if owned, close this.
+became an owned `String` — if owned, close this. **Fix direction decided** (Philip,
+2026-10-24, `docs/design/explicit-move-clone.md` § 8 Q1): `string` stays Copy, so
+`env_get` and every builtin that builds text at run time return an owned `String`, never
+`string`.
 
 **Steps to reproduce:**
 1. `env_get("PATH")` in a loop under a leak checker, native build.
@@ -1216,6 +1280,8 @@ disassembler) account for the descriptors.
 ## [ ] Bug 47: `substring(start, end)` returns `""` whenever `end` exceeds the codepoint count — in both the VM and the interpreter
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a wrong result off the native backend only; re-triaged out of
+Next Up 2026-10-24
 
 **Description:** The codepoint walk breaks when `cp_idx == char_end`; if `end` is past the
 string, `byte_end` stays 0 and the guard `byte_start >= byte_end` returns the empty string
@@ -1257,9 +1323,9 @@ ASTs from a non-reset arena, as source strings already are.
 
 ---
 
-## [ ] Bug 49: `klar build` and `klar check` exit 0 when compilation fails
+## [x] Bug 49: `klar build` and `klar check` exit 0 when compilation fails
 
-**Status:** Open (measured at HEAD 2026-10-18, see Actual)
+**Status:** Fixed
 
 **System:** driver exit status — `checkFile`, `buildNative` and `main` in `src/main.zig`
 
@@ -1286,11 +1352,29 @@ and a failed ownership check under `check` (`klar check move_probe.kl` prints
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — driver territory, HIGH
 `[error-handling]`; verified by reading at `e7b54e7`, unverified at HEAD.
 
+**Fix:** A failed command now returns `error.CommandFailed` after printing why, and `main`
+(`src/main.zig`, now a wrapper around `runCli`) turns that error into exit status 1. Every
+failure path of `buildNative`, `checkFile` and the `build`/`check` argument handling in
+`runCli` returns it, including a failed ownership check and `check --partial` with
+diagnostics; `runNativeFileWithOptions` propagates a failed build instead of swallowing it,
+and the compile and setup failures of `runVmFile` and `runInterpreterFile` (`run --vm`,
+`run --interpret`) return it too.
+The `--scope-at` / `--expected-type-at` queries still exit 0 on a program with type errors,
+since they answer a question about it. Fixed with Bug 77. Exiting 1 on ownership errors
+exposed ownership-checker false positives in four selfhost sources; they are expected
+failures in `scripts/run-selfhost-tests.sh` until Bug 132 is fixed
+(`docs/decisions/2026-10-23-ownership-errors-exit-1.md`).
+
+**Test:** `scripts/run-args-tests.sh`, section "klar check / klar build exit status (Bug
+49)", with `test/args/exit_status_type_error.kl` and `test/args/exit_status_parse_error.kl`.
+
 ---
 
 ## [ ] Bug 50: `klar run --interpret` and `--vm` discard `main`'s return value, so the exit code is always 0
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a wrong exit code off the native backend only; re-triaged out
+of Next Up 2026-10-24
 
 **Description:** `_ = interp.callFunction(…)` (`src/main.zig:1087`, `:1099` at HEAD;
 `:848`/`:860` at `e7b54e7`) and `_ = vm.callMain(…)` (`:6149` / `:5478`) throw the `i32`
@@ -1310,9 +1394,11 @@ process exit status on both paths.
 
 ---
 
-## [ ] Bug 51: A parse error in an *imported* module is swallowed by `catch continue`, and the build reports success
+## [x] Bug 51: A parse error in an *imported* module is swallowed by `catch continue`, and the build reports success
 
-**Status:** Open
+**Status:** Fixed
+
+**System:** module discovery — the `parseModuleSource` discovery loops in `src/main.zig`
 
 **Description:** `parseModuleSource(…) catch continue` skips the module in the discovery
 loop of `run --interpret`, `build`, `check` and `--vm` (`src/main.zig:1198`, `:3086`,
@@ -1330,6 +1416,20 @@ prints "Parse error in …" and then succeeds. `runTestFile` alone treats it as 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — driver territory, HIGH
 `[error-handling]`; verified by reading at both commits. Fix: treat it as fatal, as the test
 runner does.
+
+**Fix:** every discovery loop (`run --interpret`, `build` and native `run`, `check`,
+`--vm`, and the test runner) now calls one function, `discoverModules` in
+`src/main.zig`, which stops at the first module that cannot be read or parsed; the
+command exits 1 with only that parse error printed, so the "module '<name>' not found"
+type error Bug 49 had made fatal no longer follows it. Under `check --partial` the
+module is skipped instead, discovery and the queries carry on, and the run exits 1 at
+the end (`docs/decisions/2026-10-27-import-parse-error-stops-discovery.md`).
+
+**Test:** `scripts/run-args-tests.sh` § "a parse error in an imported module stops
+discovery (Bug 51)" with `test/args/import_parse_error.kl` and
+`test/args/import_parse_error_helper.kl`. Before the fix each of check, build, run,
+run --vm and run --interpret printed the parse error and then "module
+'import_parse_error_helper' not found".
 
 ---
 
@@ -1368,6 +1468,8 @@ every module in every pipeline.
 ## [ ] Bug 53: `klar test --include-source` never emits the `source` field — `findFunctionSource` skips `test_decl`
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a missing optional output field; re-triaged out of Next Up
+2026-10-24
 
 **Description:** `findFunctionSource` (`src/main.zig:436` at HEAD, `:308` at `e7b54e7`)
 iterates declarations and `continue`s on anything that is not `.function`; both callers
@@ -1411,6 +1513,8 @@ replace atomically.
 ## [ ] Bug 55: LSP — workspace containment is a bare `startsWith`, and absent when the client sent no `rootUri`
 
 **Status:** Open
+**Deferred:** after v0.6.0 — the LSP reads a file outside the workspace, no crash or data
+loss; re-triaged out of Next Up 2026-10-24
 
 **Description:** `readSourceFile` (`src/lsp.zig:426`, check at `:434` at HEAD; `:415` at
 `e7b54e7`) tests `std.mem.startsWith(real_path, root)` with no separator boundary, so
@@ -1431,9 +1535,11 @@ or real_path[root.len] == sep`; deny absolute reads with no root.
 
 ---
 
-## [ ] Bug 56: `klar run` writes its temporary binary to the predictable `/tmp/klar-run-<unix-seconds>` without `O_EXCL`
+## [x] Bug 56: `klar run` writes its temporary binary to the predictable `/tmp/klar-run-<unix-seconds>` without `O_EXCL`
 
-**Status:** Open
+**Status:** Fixed
+
+**System:** klar run temp binary — `runNativeFileWithOptions` in `src/main.zig`
 
 **Description:** `runNativeFileWithOptions` formats `/tmp/klar-run-{timestamp}`
 (`src/main.zig:3774` at HEAD, `:3121` at `e7b54e7`; the Windows arm the same) and the linker
@@ -1449,6 +1555,20 @@ second clobber and delete each other's binary.
 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — driver territory, HIGH
 `[security]`; verified by reading at both commits. Fix: a unique 0700 temp directory.
+
+**Fix:** `runNativeFileWithOptions` (`src/main.zig`) builds into a fresh directory made
+by `compat.makeTempDir` (`src/compat.zig`): `mkdtemp(3)` on POSIX, so a random
+`klar-run-XXXXXX` name with mode 0700, under `$TMPDIR` when set and non-empty, else
+`/tmp`; on Windows a timestamped `klar-run-<hex>` under `%TEMP%` made by an exclusive
+create and retried on a clash. The binary is `klar-run` inside it. Every path that used
+to delete the binary removes the directory, a failed build removes it before returning,
+and a directory that cannot be made fails the run with exit 1
+(`docs/decisions/2026-10-27-klar-run-temp-dir.md`).
+
+**Test:** `scripts/run-args-tests.sh` § "klar run builds into its own temp directory
+(Bug 56)" with `test/args/run_temp_dir.kl` (POSIX only). Before the fix the binary was the
+0755 file `/tmp/klar-run-<seconds>`, `$TMPDIR` was ignored, and an unusable `$TMPDIR`
+did not stop the run (it exited 42).
 
 ---
 
@@ -1477,6 +1597,8 @@ exposes `isGit()`. A git dependency produces no message and the build later fail
 ## [ ] Bug 58: `--emit-ir` lowers only the entry module
 
 **Status:** Open
+**Deferred:** after v0.6.0 — a debug output that is incomplete; re-triaged out of Next Up
+2026-10-24
 
 **Description:** The Klar-IR path lowers `modules_to_emit.items[0]` (`src/main.zig:3221` at
 HEAD; `lowerModule(module)` at `:2670` at `e7b54e7`) while codegen loops over every module,
@@ -1497,6 +1619,8 @@ so the `.ir` file silently omits imported functions.
 ## [ ] Bug 59: `klar build` and `klar run` silently ignore unknown `-` flags; `check` and `test` reject them
 
 **Status:** Open
+**Deferred:** after v0.6.0 — an ignored flag, no crash or data loss; re-triaged out of Next
+Up 2026-10-24
 
 **Description:** The `build` and `run` argument loops (`src/main.zig:648` region at HEAD,
 `:486-530` at `e7b54e7`) have no unknown-option branch; `check` (`:913` at HEAD) and `test`
@@ -1635,6 +1759,8 @@ the checker first, `check`, `build`, `run` and `run --interpret` all stop with t
 ## [ ] Bug 64: HTTP stdlib computes `Content-Length` and body bounds from codepoint `len()`, not bytes — any non-ASCII body is sent short and parsed truncated
 
 **Status:** Open
+**Deferred:** after v0.6.0 — networking, which Philip left out of the v0.6.0 cut set
+(2026-10-17); re-triaged out of Next Up 2026-10-24
 
 **System:** HTTP stdlib message framing — `Content-Length` and body bounds in `stdlib/http_client.kl` (`http_request`, `parse_http_response`) and `stdlib/http_server.kl`
 
@@ -1677,7 +1803,8 @@ would have caught all of them.
 
 **System:** HTTP stdlib message framing — `Content-Length` and body bounds in `stdlib/http_client.kl` (`http_request`, `parse_http_response`) and `stdlib/http_server.kl`
 
-**Deferred:** rides the Bug 64 Next Up line, which `/continue-plan` rule 4 collects by System — alone it is none of the three Next Up kinds (no crash, no Phase 0 deliverable waits on it)
+**Deferred:** after v0.6.0 — rides Bug 64 (same System), which is deferred with networking
+out of the cut set; re-triaged 2026-10-24
 
 **Description:** `http_request` (`stdlib/http_client.kl`) returns
 `parse_http_response(response_data)` on three paths without comparing the body it has to the
@@ -2126,16 +2253,9 @@ cross-device case on Linux via `/dev/shm`, and on macOS when a RAM disk is mount
 
 ---
 
-## [ ] Bug 77: A failed `klar build` prints its error and exits 0
+## [x] Bug 77: A failed `klar build` prints its error and exits 0
 
-**Status:** Open
-
-**System:** CLI build errors — `buildNative` in `src/main.zig`, the `try stderr.writeAll(msg);
-return;` failure paths
-
-**Deferred:** after the current milestone. Every test script that builds also checks for the
-output file, so a failure is still caught in CI; a user script that trusts the exit code is
-not.
+**Status:** Fixed
 
 **Description:** `buildNative` reports a failure by writing to stderr and returning from a
 `!void` function, so `main` sees success. `src/main.zig` has about 80 such paths. The `-c -o`
@@ -2153,6 +2273,15 @@ rename failure also leaves the object file in the current directory.
 Bug 76).
 
 **Found by:** Builder on `ci/upgrade-runners-actions`, 2026-09-28, while reproducing Bug 76.
+
+**Fix:** Bug 49's fix: every `buildNative` failure path returns `error.CommandFailed`, which
+`main` turns into exit status 1. The object file a failed `-c -o` rename leaves behind is
+Bug 131.
+
+**Test:** `scripts/run-args-tests.sh`, section "klar check / klar build exit status (Bug
+49)" (build on a type error, a parse error and a missing file). The rename failure itself
+needs a second filesystem and has no test here; `src/compat.zig`'s cross-device rename test
+covers the rename.
 
 ---
 
@@ -3460,9 +3589,9 @@ fix/bug-113-fn-typed-params, 2026-10-20).
 
 ---
 
-## [ ] Bug 115: A move into a `var` binding is not tracked, so the moved-from name stays usable
+## [x] Bug 115: A move into a `var` binding is not tracked, so the moved-from name stays usable
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** ownership move tracking — `OwnershipChecker.analyzeVar`
 (`src/ownership/checker.zig` ~246), which defines the new variable but never marks the
@@ -3487,6 +3616,14 @@ lets the program through.
 
 **Found by:** a side note on PR 65 (Bug 108) and the session's probes, 2026-10-18,
 discussed with Philip; decision record `docs/decisions/2026-10-18-explicit-move-clone.md`.
+
+**Fix:** `analyzeLet` and `analyzeVar` (`src/ownership/checker.zig`) both end in
+`moveInitializer`, which marks a non-Copy owned identifier initializer moved; the rule
+used to live inline in `analyzeLet` only. A plain `b = a` assignment still does not move
+`a` (Bug 135). The selfhost `klar check` results are unchanged.
+
+**Test:** `test/check/ownership_var_binding_move.kl` (and
+`test/check/ownership_var_copy_no_move.kl` for the Copy side).
 
 ---
 
@@ -3706,6 +3843,8 @@ reviewer's probe, not re-run.
 ## [ ] Bug 122: Native `bool.to_string()` returns `"1"` / `"0"` instead of `"true"` / `"false"`
 
 **Status:** Open
+**Deferred:** after v0.6.0 — wrong text, no crash, and not in the cut set Philip approved
+(2026-10-17); Phase 1's Known issues lists it; re-triaged out of Next Up 2026-10-24
 
 **System:** `to_string()` lowering — `emitMethodCall` (`src/codegen/emit.zig`) and
 `VM.invokeMethod` (`src/vm.zig`)
@@ -3979,6 +4118,434 @@ Scope: `src/checker/`, `stdlib/*`, `benchmarks/runtime/quicksort.kl`,
 
 **Found by:** Builder on fix/bug-63-immutable-assign, 2026-10-22 — measured by checking
 every tracked `.kl` file with the full `isMutable` check in place.
+
+---
+
+## [ ] Bug 131: A failed `klar build -c -o` rename leaves the object file in the current directory
+
+**Status:** Open
+
+**System:** CLI build errors — `buildNative` in `src/main.zig`, the `compile_only` rename
+
+**Deferred:** after the current milestone — the build now exits 1 on this failure (Bug 49),
+so a script sees it; the stray `.o` is clutter, not a wrong result.
+
+**Description:** With `-c -o <path>`, `buildNative` writes `<base>.o` in the current
+directory and renames it to `<path>`. When the rename fails, it prints `Failed to rename
+object file` and returns without deleting `<base>.o`.
+
+**Steps to reproduce:**
+1. Mount a RAM disk at `/Volumes/KlarXdev` and check out a tree before Bug 76's fix.
+2. `klar build test/native/freestanding/bare_metal_target.kl --target aarch64-none-elf
+   --freestanding -c -o /Volumes/KlarXdev/b.o`.
+
+**Expected:** No `bare_metal_target.o` left in the current directory.
+
+**Actual:** `bare_metal_target.o` left in the current directory (Bug 77's report,
+2026-09-28).
+
+**Found by:** Builder on fix/bug-49-exit-status, 2026-10-23, split out of Bug 77 when its
+exit-status half was fixed.
+
+---
+
+## [x] Bug 132: The ownership checker reports use-after-move after an early return and after a loop reassignment
+
+**Status:** Fixed
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Description:** Two shapes are reported as use-after-move when no use follows a move:
+1. A move inside a branch that returns. In `selfhost/checker_decl.kl:120`, `return c`
+   sits in an `if` that ends the function, yet later uses of `c` on the fall-through path
+   are reported (`125:16`, `134:30`). Same shape: `return ur_ok`
+   (`selfhost/checker.kl:1556`, reported at `1559:61`), `return paths`
+   (`selfhost/module_resolver.kl:122`, reported at `136:13`, `140:12`).
+2. A loop that reassigns the moved name. `p2 = advance(p2)` in `selfhost/parser.kl:163`
+   moves `p2` into the call and rebinds it, yet the next iteration's use is reported
+   (`163:9`, `163:22`).
+
+**Steps to reproduce:**
+1. `klar check selfhost/checker_decl.kl` (likewise `checker`, `module_resolver`,
+   `parser`).
+
+**Expected:** `All checks passed`, exit 0.
+
+**Actual:** `Ownership check failed`, every error `[use_after_move]`: 127 in
+`checker_decl`, 12 in `checker`, 12 in `module_resolver`, 3 in `parser`; exit 1 since
+Bug 49's fix (exit 0, unseen, before it).
+
+**Found by:** Builder on fix/bug-49-exit-status, 2026-10-23 — the selfhost suite went red
+once `klar check` exited 1 on ownership errors.
+
+**Fix:** branch states merge in `src/ownership/checker.zig` (`beginBranches`,
+`startBranch`, `endBranch`, `finishBranches`). Every in-scope variable's state is saved
+at an `if` or `match`, and each branch starts from it. A branch that ends in `return`
+drops its moves, and a variable moved at the end of any branch that falls through is
+moved afterwards. A `return` in a loop or closure body does not end the enclosing path.
+The loop shape had the same cause (`return p2` inside the loop's `if`), plus Bug 135's
+re-own on `p2 = advance(p2)`. All 21 selfhost files pass `klar check`, and the selfhost
+suite's `OWNERSHIP_XFAIL` list is empty.
+
+**Test:** `test/check/ownership_early_return_move.kl`, `ownership_loop_return_move.kl`,
+`ownership_match_return_move.kl`, `ownership_else_branch_fresh.kl`;
+`ownership_branch_move_persists.kl` pins that a move in a branch that falls through still
+counts.
+
+---
+
+## [ ] Bug 133: `klar run` exits 0 when it cannot create its temp path
+
+**Status:** Open
+
+**System:** driver exit status — `checkFile`, `buildNative` and `main` in `src/main.zig`
+
+**Deferred:** after the current milestone — it fires only when the temp path overflows
+`temp_path_buf` or no temp directory is set, which no ordinary run reaches.
+
+**Description:** In `runNativeFileWithOptions` (`src/main.zig:3778-3785`), the
+"Failed to create temp path" branches write to stderr and do a bare `return;`, so `main`
+sees success and the process exits 0. It is the same pattern as Bug 49, in a function
+Bug 49's fix edited; that fix converted the `buildNative` call but not these two paths.
+
+**Steps to reproduce:**
+1. Run `klar run <file>` with a temp directory path long enough to overflow
+   `temp_path_buf` (or, on Windows, with no temp directory set).
+
+**Expected:** The error, then exit 1.
+
+**Actual:** The error, then exit 0.
+
+**Found by:** /qa-review on fix/bug-49-exit-status, 2026-10-23 — code-reviewer; reviewer's
+evidence, not re-read.
+
+---
+
+## [ ] Bug 134: An unknown command and other commands' argument errors exit 0
+
+**Status:** Open
+
+**System:** driver exit status — `checkFile`, `buildNative` and `main` in `src/main.zig`
+
+**Deferred:** after the current milestone — Bug 49 covered `check`, `build` and `run`;
+`docs/decisions/2026-10-23-ownership-errors-exit-1.md` leaves the other commands open.
+
+**Description:** `runCli` prints an error and returns normally for an unknown command and
+for argument errors in commands other than `check` and `build` (`run`, `disasm`, `add`,
+…), so the process exits 0. `docs/getting-started/cli-reference.md` § Exit Codes promises
+a non-zero exit on failure.
+
+**Steps to reproduce:**
+1. `klar frobnicate; echo $?`
+
+**Expected:** `Unknown command`, then exit 1.
+
+**Actual:** `Unknown command`, then exit 0.
+
+**Found by:** /qa-review on fix/bug-49-exit-status, 2026-10-23 — code-reviewer probe;
+reviewer's evidence, not re-read.
+
+---
+
+## [x] Bug 135: A plain `b = a` assignment never moves `a`, so the moved-from name stays usable
+
+**Status:** Fixed
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Description:** The parser reads `b = a` as an `expr_stmt` holding a `binary` with op
+`assign` (`klar dump-ast`), so the ownership checker sees it in `analyzeBinary`, which
+analyzes both sides and marks nothing moved. `analyzeAssignment` is never reached for it.
+Bug 115's fix covers `let` and `var` initializers only. Klar's ownership docs
+(`docs/memory/ownership.md` § Move Semantics) say assignment moves a non-Copy value.
+Marking the move alone would not be enough: the assignment also needs to make `b` owned
+again, which is Bug 132's loop-reassignment shape.
+
+**Steps to reproduce:**
+1. `fn main() -> i32 { var a: String = String.from("abc")`, `var b: String =
+   String.from("x")`, `b = a`, `println(a.as_str())`, `return 0 }`.
+2. `klar check` it.
+
+**Expected:** `use_after_move` at the `a.as_str()` line.
+
+**Actual:** `All checks passed` (2026-10-23, macOS arm64, `fix/bug-115-var-move` at
+`469d0fe`).
+
+**Found by:** the Bug 115 fix's probe of the remaining copies, 2026-10-23.
+
+**Fix:** `analyzeAssign` in `src/ownership/checker.zig` serves both the assignment
+statement and a `binary` with an assignment op. Plain `=` moves a bare non-Copy value
+through `moveValue`, the path that `let`, `var` and `return` use, and makes a variable
+target owned again, so assigning to a moved name is no error.
+
+**Test:** `test/check/ownership_assign_moves.kl`, `test/check/ownership_assign_reowns.kl`.
+
+---
+
+## [ ] Bug 136: An argument to a by-value parameter never moves, so the moved-from name stays usable
+
+**Status:** Open
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Deferred:** after the move/clone design's § 7 step 2½ (`impl X: Copy`) and a selfhost
+migration to `ref` parameters — moving arguments alone made 10 selfhost files fail
+`klar check` with 253 `use_after_move` errors, each correct under the approved rules
+(Philip, 2026-10-24; `docs/decisions/2026-10-24-bug136-argument-half-deferred.md`). The
+receiver half waits for step 2¾. Reference implementation of the argument half: the
+`analyzeCall`/`analyzeMethodCall` moves in `fix/ownership-move-tracking`'s prototype,
+described in that decision record.
+
+**Description:** `analyzeCall` and `analyzeMethodCall` analyze every argument and mark
+none moved, so passing a non-Copy local to a by-value parameter leaves it owned. Klar's
+ownership docs (`docs/memory/ownership.md` § Move in Function Calls) say the call moves
+it. Bugs 115 and 135 are the same gap for `let`/`var` initializers and plain assignment.
+The same holds for a by-value `self` receiver: `a.finish()` with `fn finish(self)` leaves
+`a` usable, and Philip decided on 2026-10-24 (design § 8 Q3) that it moves `a`. That half
+lands only after the design's § 7 step 2¾ converts read-only methods and the builtin
+traits to `self: ref`, since `Clone::clone` takes `self` by value today and marking it
+would make every `s.clone()` a move.
+
+**Steps to reproduce:**
+1. `fn consume(s: String) -> i32 { return s.len() }` and `fn main() -> i32 { let a:
+   String = String.from("abc")`, `let n: i32 = consume(a)`, `println(a.as_str())`,
+   `return n }`.
+2. `klar check` it.
+
+**Expected:** `use_after_move` at the `a.as_str()` line.
+
+**Actual:** `All checks passed` (2026-10-24, macOS arm64, `main` at `21a75b1`).
+
+**Found by:** writing the explicit move/clone design, 2026-10-24.
+
+---
+
+## [x] Bug 137: A variable of a type alias of a Copy type is treated as moved, so a later read is a false `use_after_move`
+
+**Status:** Fixed
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Description:** `isCopyFromTypeExpr` decides Copy from the spelled type name. A name it
+does not list, such as `Id` from `type Id = i32`, falls to "user-defined structs:
+conservatively not Copy", so `let b: Id = a` marks `a` moved. The type checker resolves
+the alias to `i32`, which is Copy.
+
+**Steps to reproduce:**
+1. `type Id = i32` and `fn main() -> i32 { let a: Id = 1`, `let b: Id = a`,
+   `println(a.to_string())`, `println(b.to_string())`, `return 0 }`.
+2. `klar check` it.
+
+**Expected:** `All checks passed`.
+
+**Actual:** `6:13 [use_after_move]: use of moved variable 'a'`, exit 1 (2026-10-24,
+macOS arm64, `main` at `21a75b1`).
+
+**Found by:** writing the explicit move/clone design, 2026-10-24.
+
+**Fix:** the ownership pass takes Copy from the resolved type. `isCopyFromTypeExpr`
+resolves a name that is neither a primitive nor a known builtin through
+`OwnershipChecker.type_lookup`, which `main.zig`'s `ownershipTypeLookup` answers from the
+type checker, and asks `Type.isCopyType()`. Primitives come from `Primitive.fromName`, so
+`string` is Copy too (design § 8 Q1).
+
+**Test:** `test/check/ownership_alias_copy.kl`, `ownership_string_copy.kl`;
+`ownership_alias_move.kl` pins that an alias of `String` still moves.
+
+---
+
+## [ ] Bug 138: A parameter is always treated as Copy, so moving one and then using it passes `klar check`
+
+**Status:** Open
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Deferred:** with Bug 136's argument half — tracking parameters by their type moves
+every non-Copy parameter the selfhost passes on by value, the same spread that deferred
+136 (`docs/decisions/2026-10-24-bug136-argument-half-deferred.md`).
+
+**Description:** `analyzeFunction`, `analyzeFunctionValue` and `analyzeClosure` define
+every parameter with `is_copy = true`, whatever its declared type, so `moveValue` never
+marks one moved. A `String` parameter handed to a `let` initializer, a `=` or a `return`
+stays usable afterwards. Klar's ownership docs (`docs/memory/ownership.md`) make no
+exception for parameters.
+
+**Steps to reproduce:**
+1. `fn f(s: String) -> i32 { let t: String = s`, `println(t.as_str())`,
+   `println(s.as_str())`, `return 0 }` and `fn main() -> i32 { return
+   f(String.from("abc")) }`.
+2. `klar check` it.
+
+**Expected:** `use_after_move` at the `s.as_str()` line.
+
+**Actual:** `All checks passed` (2026-10-24, macOS arm64, `main` at `9fb2889`).
+
+**Found by:** the ownership move tracking branch (Bugs 132, 135, 137), 2026-10-24.
+
+---
+
+## [ ] Bug 139: A move before `break` or `continue` leaks into the rest of the loop body, a false `use_after_move`
+
+**Status:** Open
+
+**System:** ownership move tracking — `src/ownership/checker.zig`
+
+**Deferred:** after the explicit move/clone rollout's step 1 — it rejects correct code only
+when a branch that moves ends in `break` or `continue`, and no selfhost file or test hits it.
+
+**Description:** `analyzeStmt` treats `.break_stmt` and `.continue_stmt` as no-ops, so they
+do not end a branch's path the way `return` does since Bug 132's fix. A move inside an
+`if` branch that ends in `continue` (or `break`) is merged into the state after the `if`,
+and a later read of the moved-from name in the same loop body is reported as
+`use_after_move` although that read never follows the move. The fix direction: set
+`returned` (or a sibling flag scoped to the loop) on `break`/`continue`.
+
+**Steps to reproduce:**
+1. `fn main() -> i32 { let a: String = String.from("x")`, `var i: i32 = 0`,
+   `while i < 3 { if i == 1 { let b: String = a`, `println(b.as_str())`, `continue }`,
+   `println(a.as_str())`, `i = i + 1 }`, `return 0 }`.
+2. `klar check` it.
+
+**Expected:** `All checks passed` (the read of `a` on the fall-through path never follows the
+move; a second iteration reaching the move again is a separate loop-carried question).
+
+**Actual:** `10:17 use_after_move 'a'` (2026-10-24, macOS arm64, branch at `14125e4`). It
+leaked before this branch too.
+
+**Found by:** /qa-review on fix/ownership-move-tracking, 2026-10-24 — code-reviewer probe
+`scratch/gr/d.kl`; reviewer's evidence, not re-read.
+
+---
+
+## [ ] Bug 140: Windows `process_spawn` quotes an argument only when it holds a space, so an argument with `"` or a trailing `\` loses its boundaries
+
+**Status:** Open
+**Deferred:** after v0.6.0 — Windows only, no shell reads the command line so nothing
+executes, and only arguments holding `"` or ending in `\` are affected
+
+**System:** native process_spawn Windows — `emitProcessSpawnWindows` in `src/codegen/emit.zig`
+
+**Description:** `emitProcessSpawnWindows` builds the `CreateProcessA` command line as
+`cmd` plus ` "arg"` when the argument contains a space and ` arg` otherwise, with no
+escaping. The child's MSVCRT argv parser then splits `a"b c` or `dir\ x\` differently from
+the list the program passed. `process_run` had the same shape (Bug 44) and now quotes
+through `klar_procrun_quote_arg`; this arm needs the MSVCRT half of those rules without
+the cmd.exe carets. The arm is chosen by `comptime builtin.os.tag == .windows`, the host
+the compiler runs on, not the target, so a macOS or Linux build cannot compile or
+cross-check it.
+
+**Steps to reproduce:**
+1. On Windows, `process_spawn("python -c \"import sys; print(sys.argv[1:])\"", ["a\"b c"])`,
+   then read its stdout.
+
+**Expected:** `['a"b c']`.
+
+**Actual:** The argument splits at the embedded quote (by reading; not run).
+
+**Found by:** Builder on fix/bug-44-process-run-argv, 2026-10-26 — rule 4's copy search for
+Bug 44; by reading, not run.
+
+---
+
+## [ ] Bug 141: `klar run` writes its intermediate `.o` file to a predictable path in the current directory
+
+**Status:** Open
+**Deferred:** after v0.6.0 — needs a second local user racing the build in a shared
+directory such as `/tmp`, which no program the trial would write can trigger (Phase 1's
+cut-set test), so it stays out of the cut set
+
+**System:** klar run temp binary — `runNativeFileWithOptions` / `buildNative` in `src/main.zig`
+
+**Description:** Bug 56 builds the binary inside a private 0700 `klar-run-*` directory,
+but `buildNative` still writes the object file as `<source-stem>.o` relative to the
+current directory (`src/main.zig:3214`, `src/main.zig:3552`). Run from a shared
+directory such as `/tmp`, another local user can pre-create or swap `/tmp/<stem>.o`
+between compile and link, the same race Bug 56 closed for the binary. `klar build` goes
+through the same `buildNative` code, but its outputs sit next to the user's own file by
+design, so only the `klar run` path is the security issue.
+
+**Steps to reproduce:**
+1. `cd /tmp && klar run ~/x/hello.kl` while watching `/tmp`.
+2. A `hello.o` appears in `/tmp` during the build.
+
+**Expected:** the object file lives inside the run's private temp directory (as
+`<dir>/klar-run.o` or similar) and is removed with it.
+
+**Actual:** `<stem>.o` is written to the current directory.
+
+**Found by:** /qa-review on fix/bug-56-run-temp-dir, 2026-10-27 — security-checker
+(WATCH); scoped out in `docs/decisions/2026-10-27-klar-run-temp-dir.md`; Philip chose
+to file it, 2026-10-27.
+
+---
+
+## [x] Bug 142: `klar check --scope-at` on a file with no imports panics with "Invalid free"
+
+**Status:** Fixed
+
+**System:** check scope query — `checkFile`'s `--scope-at` branch in `src/main.zig` and
+`extractScopeAtOffsetInScope` in `src/checker/checker.zig`
+
+**Description:** For a file with no imports, `checkFile` gives the `TypeChecker` an arena
+allocator (`checker_alloc`, `src/main.zig` ~4416-4420), and
+`extractScopeAtOffsetInScope` builds its result with `self.allocator`
+(`src/checker/checker.zig:3676`), so the slice lives in that arena. `checkFile` then
+frees it with the general-purpose allocator (`defer allocator.free(scope_entries)`,
+`src/main.zig:4567`), and the debug allocator panics after the bindings print. A file
+with imports uses the general-purpose allocator for the checker and does not crash.
+
+**Steps to reproduce:**
+1. `klar check test/args/no_args.kl --scope-at 2:5`
+
+**Expected:** the scope listing, then exit 0.
+
+**Actual:** the listing, then `panic: Invalid free` at `src/main.zig:4567` and exit 134.
+The same at `c64004f` (`main`).
+
+**Found by:** fix/bug-51-import-parse-error, 2026-10-27 — paying Debt 54's `--scope-at`
+exit-status case; reproduced on `main`.
+
+**Fix:** `checkFile` frees the scope slice with the checker's own allocator
+(`checker.allocator`), which owns it in both the arena and the general-purpose case
+(`src/main.zig`, the `--scope-at` branch).
+
+**Test:** `scripts/run-args-tests.sh` "check --scope-at exit status: file with no imports
+exits 0" and "… type error still exits 0" (red at 4dfa085, exit 134).
+
+---
+
+## [ ] Bug 143: `klar check --partial` still reports "module not found" and follow-on type errors for an imported module that failed to parse
+
+**Status:** Open
+
+**System:** module discovery — `discoverModules` and `checkFile`'s `--partial` path in
+`src/main.zig`
+
+**Deferred:** after v0.6.0 — `--partial` is the tooling mode (editor diagnostics), the
+real parse error is printed first and the exit status is right; which follow-on errors to
+suppress is a design question `docs/decisions/2026-10-27-import-parse-error-stops-discovery.md`
+leaves open.
+
+**Description:** Bug 51 made an imported module's parse error stop discovery, so the
+misleading "module '<name>' not found" line no longer prints. Under `check --partial`
+the module is skipped and checking carries on (`src/main.zig:4485-4488`), but the
+skipped module has no AST, so the type-check pass still reports `module '<name>' not
+found` for each importer, plus undefined-symbol and type-mismatch errors at every use of
+its symbols (`src/main.zig:4487-4560`). Unchanged from `main`.
+
+**Steps to reproduce:**
+1. `bad.kl` with a syntax error defining `helper`; `a.kl` imports `bad`; `m.kl` imports
+   `bad` and `a` and calls `helper()`.
+2. `klar check m.kl --partial`
+
+**Expected:** `bad.kl`'s parse error, and no errors that only restate it.
+
+**Actual:** the parse error, then "Type check failed with 5 error(s)": `module 'bad' not
+found` twice, `undefined variable 'helper'`, `cannot call non-function type`, `return
+type mismatch`.
+
+**Found by:** /qa-review on fix/bug-51-import-parse-error, 2026-10-27 — code-reviewer;
+reviewer's evidence (probe), not re-read.
 
 **Fix:** `checkAssignTarget` (`src/checker/type_utils.zig`) refuses every element, field
 and deref write whose place `isMutable` does not find mutable, naming the root binding

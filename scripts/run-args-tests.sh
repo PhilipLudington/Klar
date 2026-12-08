@@ -546,6 +546,249 @@ fi
 rm -f "$expected_method_fixture"
 
 echo ""
+echo "--- Test: klar check / klar build exit status (Bug 49) ---"
+
+# Each case: description, expected status ("zero" or "nonzero"), then the klar arguments.
+# Output goes to build/ so -o never writes outside the repo.
+EXIT_TMP="$SCRIPT_DIR/build/exit_status"
+mkdir -p "$EXIT_TMP"
+expect_status() {
+    local desc="$1"
+    local expected="$2"
+    shift 2
+    $KLAR "$@" >"$EXIT_TMP/out.txt" 2>&1
+    local status=$?
+    if [ "$expected" = "zero" ] && [ $status -eq 0 ]; then
+        pass "$desc"
+    elif [ "$expected" = "nonzero" ] && [ $status -ne 0 ]; then
+        pass "$desc"
+    elif [ "$expected" = "one" ] && [ $status -eq 1 ]; then
+        pass "$desc"
+    else
+        fail "$desc (exit $status)"
+        head -3 "$EXIT_TMP/out.txt" | sed 's/^/  /'
+    fi
+}
+
+expect_status "check exit status: type error exits non-zero" nonzero \
+    check "$TEST_DIR/exit_status_type_error.kl"
+expect_status "check exit status: parse error exits non-zero" nonzero \
+    check "$TEST_DIR/exit_status_parse_error.kl"
+expect_status "check exit status: ownership error exits non-zero" nonzero \
+    check "$SCRIPT_DIR/test/check/ownership_string_move.kl"
+expect_status "check exit status: missing file exits non-zero" nonzero \
+    check "$EXIT_TMP/does_not_exist.kl"
+expect_status "check exit status: invalid option combination exits non-zero" nonzero \
+    check "$TEST_DIR/no_args.kl" --scope-json
+expect_status "check exit status: clean file exits 0" zero \
+    check "$TEST_DIR/no_args.kl"
+expect_status "build exit status: type error exits non-zero" nonzero \
+    build "$TEST_DIR/exit_status_type_error.kl" -o "$EXIT_TMP/type_error"
+expect_status "build exit status: parse error exits non-zero" nonzero \
+    build "$TEST_DIR/exit_status_parse_error.kl" -o "$EXIT_TMP/parse_error"
+expect_status "build exit status: missing file exits non-zero" nonzero \
+    build "$EXIT_TMP/does_not_exist.kl" -o "$EXIT_TMP/missing"
+expect_status "build exit status: clean file exits 0" zero \
+    build "$TEST_DIR/no_args.kl" -o "$EXIT_TMP/clean"
+# Exactly 1: before the fix, native run exec'd a binary that was never built and exited 127.
+expect_status "run exit status: type error exits 1" one \
+    run "$TEST_DIR/exit_status_type_error.kl"
+expect_status "run --vm exit status: type error exits 1" one \
+    run "$TEST_DIR/exit_status_type_error.kl" --vm
+expect_status "run --interpret exit status: type error exits 1" one \
+    run "$TEST_DIR/exit_status_type_error.kl" --interpret
+# check --partial: 1 with diagnostics, 0 when clean.
+expect_status "check --partial exit status: type error exits 1" one \
+    check "$TEST_DIR/exit_status_type_error.kl" --partial
+expect_status "check --partial exit status: clean file exits 0" zero \
+    check "$TEST_DIR/no_args.kl" --partial
+# A query answers for tooling even when the program has type errors.
+expect_status "check --expected-type-at exit status: type error still exits 0" zero \
+    check "$TEST_DIR/exit_status_type_error.kl" --expected-type-at 3:18
+# --scope-at on a file with no imports lists the scope and exits 0 (Bug 142: it panicked
+# with "Invalid free", exit 134).
+expect_status "check --scope-at exit status: file with no imports exits 0" zero \
+    check "$TEST_DIR/no_args.kl" --scope-at 2:5
+expect_status "check --scope-at exit status: type error still exits 0" zero \
+    check "$TEST_DIR/exit_status_type_error.kl" --scope-at 3:5
+# check argument errors.
+expect_status "check exit status: unknown option exits 1" one \
+    check "$TEST_DIR/no_args.kl" --bogus
+expect_status "check exit status: missing --scope-at value exits 1" one \
+    check "$TEST_DIR/no_args.kl" --scope-at
+expect_status "check exit status: invalid --scope-at value exits 1" one \
+    check "$TEST_DIR/no_args.kl" --scope-at abc
+expect_status "check exit status: both queries at once exits 1" one \
+    check "$TEST_DIR/no_args.kl" --scope-at 1:1 --expected-type-at 1:1
+expect_status "check exit status: no input file exits 1" one \
+    check
+expect_status "check exit status: query position out of range exits 1" one \
+    check "$TEST_DIR/no_args.kl" --scope-at 999:1
+# build: a malformed klar.json and a bogus target.
+mkdir -p "$EXIT_TMP/bad_manifest"
+printf '{ not json' >"$EXIT_TMP/bad_manifest/klar.json"
+(cd "$EXIT_TMP/bad_manifest" && $KLAR build >"$EXIT_TMP/out.txt" 2>&1)
+status=$?
+if [ $status -eq 1 ]; then
+    pass "build exit status: malformed klar.json exits 1"
+else
+    fail "build exit status: malformed klar.json (exit $status)"
+    head -3 "$EXIT_TMP/out.txt" | sed 's/^/  /'
+fi
+expect_status "build exit status: bogus --target exits 1" one \
+    build "$TEST_DIR/no_args.kl" --target not-a-triple -o "$EXIT_TMP/bogus_target"
+rm -rf "$EXIT_TMP"
+
+echo ""
+echo "--- Test: a parse error in an imported module stops discovery (Bug 51) ---"
+
+# The entry uses nothing from the broken module, so only discovery can see the error.
+# Each command exits 1 and prints the helper's parse error, and nothing after it:
+# no "module ... not found" type error and no type-check header.
+IMPORT_TMP="$SCRIPT_DIR/build/import_parse_error"
+mkdir -p "$IMPORT_TMP"
+expect_import_parse_error() {
+    local desc="$1"
+    shift
+    $KLAR "$@" >"$IMPORT_TMP/out.txt" 2>&1
+    local status=$?
+    if [ $status -eq 1 ] \
+        && grep -q "Parse error in '.*import_parse_error_helper.kl'" "$IMPORT_TMP/out.txt" \
+        && ! grep -q "not found" "$IMPORT_TMP/out.txt" \
+        && ! grep -q "Type check failed" "$IMPORT_TMP/out.txt"; then
+        pass "$desc"
+    else
+        fail "$desc (exit $status)"
+        head -5 "$IMPORT_TMP/out.txt" | sed 's/^/  /'
+    fi
+}
+expect_import_parse_error "import parse error: check stops at the parse error" \
+    check "$TEST_DIR/import_parse_error.kl"
+expect_import_parse_error "import parse error: build stops at the parse error" \
+    build "$TEST_DIR/import_parse_error.kl" -o "$IMPORT_TMP/bin"
+expect_import_parse_error "import parse error: run stops at the parse error" \
+    run "$TEST_DIR/import_parse_error.kl"
+expect_import_parse_error "import parse error: run --vm stops at the parse error" \
+    run "$TEST_DIR/import_parse_error.kl" --vm
+expect_import_parse_error "import parse error: run --interpret stops at the parse error" \
+    run "$TEST_DIR/import_parse_error.kl" --interpret
+if [ -e "$IMPORT_TMP/bin" ]; then
+    fail "import parse error: build wrote a binary"
+else
+    pass "import parse error: build writes no binary"
+fi
+
+# The test runner already stopped at it; it now goes through the same discovery.
+$KLAR test "$TEST_DIR/import_parse_error.kl" >"$IMPORT_TMP/out.txt" 2>&1
+status=$?
+if [ $status -ne 0 ] && grep -q "Parse error in '.*import_parse_error_helper.kl'" "$IMPORT_TMP/out.txt"; then
+    pass "import parse error: test fails at the parse error"
+else
+    fail "import parse error: test exits $status without the helper's parse error"
+    head -5 "$IMPORT_TMP/out.txt" | sed 's/^/  /'
+fi
+
+# Under check --partial the parse error is a diagnostic: the run goes on and exits 1.
+$KLAR check "$TEST_DIR/import_parse_error.kl" --partial >"$IMPORT_TMP/out.txt" 2>&1
+status=$?
+if [ $status -eq 1 ] && grep -q "Parse error in '.*import_parse_error_helper.kl'" "$IMPORT_TMP/out.txt" \
+    && ! grep -q "no diagnostics" "$IMPORT_TMP/out.txt"; then
+    pass "import parse error: check --partial reports it and exits 1"
+else
+    fail "import parse error: check --partial exits $status without reporting the parse error"
+    head -5 "$IMPORT_TMP/out.txt" | sed 's/^/  /'
+fi
+# A query under --partial still answers.
+$KLAR check "$TEST_DIR/import_parse_error.kl" --partial --scope-at 6:5 >"$IMPORT_TMP/out.txt" 2>&1
+if grep -q "Parse error in '.*import_parse_error_helper.kl'" "$IMPORT_TMP/out.txt" \
+    && grep -q "^Scope at 6:5" "$IMPORT_TMP/out.txt"; then
+    pass "import parse error: check --partial --scope-at still answers the query"
+else
+    fail "import parse error: check --partial --scope-at gave no scope after the parse error"
+    head -5 "$IMPORT_TMP/out.txt" | sed 's/^/  /'
+fi
+# A module two files import is parsed, and its parse error reported, once.
+$KLAR check "$TEST_DIR/import_parse_error_twice.kl" --partial >"$IMPORT_TMP/out.txt" 2>&1
+count=$(grep -c "Parse error in '.*import_parse_error_helper.kl'" "$IMPORT_TMP/out.txt")
+if [ "$count" -eq 1 ]; then
+    pass "import parse error: check --partial reports a twice-imported module's parse error once"
+else
+    fail "import parse error: check --partial reported the parse error $count times"
+    head -5 "$IMPORT_TMP/out.txt" | sed 's/^/  /'
+fi
+rm -rf "$IMPORT_TMP"
+
+echo ""
+echo "--- Test: klar run builds into its own temp directory (Bug 56) ---"
+
+# POSIX only: the checks read `ls -ld` modes and TMPDIR, which Windows does not have.
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        echo "(skipped on Windows)"
+        ;;
+    *)
+        RUN_TMP="$SCRIPT_DIR/build/run_temp_dir"
+        rm -rf "$RUN_TMP"
+        mkdir -p "$RUN_TMP/tmpdir" "$RUN_TMP/fail"
+
+        # Under $TMPDIR: exactly one klar-run-* entry, a 0700 directory holding the binary.
+        TMPDIR="$RUN_TMP/tmpdir" $KLAR run "$TEST_DIR/run_temp_dir.kl" "$RUN_TMP/tmpdir" >"$RUN_TMP/out.txt" 2>&1
+        status=$?
+        dir_lines=$(grep -c "^drwx------ .* $RUN_TMP/tmpdir/klar-run-[^/]*$" "$RUN_TMP/out.txt")
+        entry_lines=$(grep -c " $RUN_TMP/tmpdir/klar-run-" "$RUN_TMP/out.txt")
+        if [ $status -eq 0 ] && [ "$dir_lines" -eq 1 ] && [ "$entry_lines" -eq 1 ] && grep -q "^klar-run$" "$RUN_TMP/out.txt"; then
+            pass "run temp dir: binary klar-run inside one 0700 klar-run-* directory under \$TMPDIR"
+        else
+            fail "run temp dir: expected one 0700 klar-run-* directory holding klar-run under \$TMPDIR (exit $status)"
+            head -5 "$RUN_TMP/out.txt" | sed 's/^/  /'
+        fi
+
+        # The directory is gone once the program has run.
+        if [ -z "$(ls -A "$RUN_TMP/tmpdir")" ]; then
+            pass "run temp dir: removed after the program exits"
+        else
+            fail "run temp dir: left behind after the program exits: $(ls -A "$RUN_TMP/tmpdir")"
+        fi
+
+        # A failed build removes the directory too, and still exits 1.
+        TMPDIR="$RUN_TMP/fail" $KLAR run "$TEST_DIR/exit_status_type_error.kl" >"$RUN_TMP/out.txt" 2>&1
+        status=$?
+        if [ $status -eq 1 ] && [ -z "$(ls -A "$RUN_TMP/fail")" ]; then
+            pass "run temp dir: removed after a failed build"
+        else
+            fail "run temp dir: failed build exits $status and leaves: $(ls -A "$RUN_TMP/fail")"
+        fi
+
+        # TMPDIR unset or empty falls back to /tmp.
+        for tmpdir_case in unset empty; do
+            if [ "$tmpdir_case" = "unset" ]; then
+                env -u TMPDIR $KLAR run "$TEST_DIR/run_temp_dir.kl" /tmp >"$RUN_TMP/out.txt" 2>&1
+            else
+                TMPDIR= $KLAR run "$TEST_DIR/run_temp_dir.kl" /tmp >"$RUN_TMP/out.txt" 2>&1
+            fi
+            status=$?
+            if [ $status -eq 0 ] && grep -q "^drwx------ .* /tmp/klar-run-[^/]*$" "$RUN_TMP/out.txt"; then
+                pass "run temp dir: TMPDIR $tmpdir_case falls back to a 0700 directory in /tmp"
+            else
+                fail "run temp dir: TMPDIR $tmpdir_case did not use a 0700 directory in /tmp (exit $status)"
+                head -5 "$RUN_TMP/out.txt" | sed 's/^/  /'
+            fi
+        done
+
+        # A temp directory that cannot be made fails the run with exit 1.
+        TMPDIR="$RUN_TMP/missing" $KLAR run "$TEST_DIR/no_args.kl" >"$RUN_TMP/out.txt" 2>&1
+        status=$?
+        if [ $status -eq 1 ] && grep -q "Failed to create temp directory" "$RUN_TMP/out.txt"; then
+            pass "run temp dir: an unusable TMPDIR fails the run with exit 1"
+        else
+            fail "run temp dir: an unusable TMPDIR exits $status without the temp directory error"
+            head -3 "$RUN_TMP/out.txt" | sed 's/^/  /'
+        fi
+        rm -rf "$RUN_TMP"
+        ;;
+esac
+
+echo ""
 # Cross-platform temp directory for LSP test fixtures
 LSP_TMP="$SCRIPT_DIR/build/lsp_test"
 mkdir -p "$LSP_TMP"
@@ -864,6 +1107,56 @@ else
     fail "lsp command: textDocument/definition handling failed"
 fi
 rm -f "$definition_fixture"
+
+# Version: build.zig.zon is the one place it is written; everything that prints or
+# declares a version must agree with it.
+echo ""
+echo "--- Test: version agrees with build.zig.zon ---"
+zon_version=$(sed -n 's/^ *\.version = "\(.*\)",$/\1/p' "$SCRIPT_DIR/build.zig.zon")
+if [ -z "$zon_version" ]; then
+    fail "version: no .version line in build.zig.zon"
+fi
+
+version_output=$($KLAR --version 2>&1)
+if [ "$version_output" = "Klar $zon_version" ]; then
+    pass "version: klar --version prints Klar $zon_version"
+else
+    fail "version: klar --version printed '$version_output', expected 'Klar $zon_version'"
+fi
+
+repl_banner=$(printf ':quit\n' | $KLAR repl 2>&1 | head -1)
+if [ "$repl_banner" = "Klar REPL v$zon_version" ]; then
+    pass "version: REPL banner is Klar REPL v$zon_version"
+else
+    fail "version: REPL banner was '$repl_banner', expected 'Klar REPL v$zon_version'"
+fi
+
+version_dir="$SCRIPT_DIR/build/klar_version_$$"
+mkdir -p "$version_dir"
+( cd "$version_dir" && $KLAR build "$SCRIPT_DIR/test/native/hello.kl" -c -g -o "$version_dir/hello.o" --emit-llvm >/dev/null 2>&1 )
+if grep -q "producer: \"Klar Compiler $zon_version\"" "$version_dir/hello.ll" 2>/dev/null; then
+    pass "version: debug info producer is Klar Compiler $zon_version"
+else
+    fail "version: debug info producer is not 'Klar Compiler $zon_version'"
+fi
+rm -rf "$version_dir"
+
+version_lsp_output=$(
+    {
+        printf 'Content-Length: %d\r\n\r\n%s' "${#init_payload}" "$init_payload"
+    } | $KLAR lsp 2>&1
+)
+if echo "$version_lsp_output" | grep -q "\"serverInfo\":{\"name\":\"klar-lsp\",\"version\":\"Klar $zon_version\"}"; then
+    pass "version: LSP serverInfo reports Klar $zon_version"
+else
+    fail "version: LSP serverInfo does not report Klar $zon_version"
+fi
+
+if grep -q "^Current version: \*\*$zon_version\*\*$" "$SCRIPT_DIR/docs/README.md"; then
+    pass "version: docs/README.md names $zon_version"
+else
+    fail "version: docs/README.md does not name $zon_version"
+fi
 
 # Write results JSON
 TOTAL=$((PASSED + FAILED))
