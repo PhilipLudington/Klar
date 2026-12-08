@@ -4000,7 +4000,7 @@ element and field writes through a let binding (Bug 130)" in `src/repl.zig`.
 
 ---
 
-## [ ] Bug 131: An `inout List#[T]` parameter cannot be indexed or have List methods called on it
+## [ ] Bug KL-4W8X: An `inout List#[T]` parameter cannot be indexed or have List methods called on it
 
 **Status:** Open
 
@@ -4029,7 +4029,7 @@ builtin methods do not). `test/check/mutable_place_assign_pass.kl` passes check 
 
 ---
 
-## [ ] Bug 132: The VM fails every call to an `inout self` method
+## [ ] Bug KL-GG8X: The VM fails every call to an `inout self` method
 
 **Status:** Open
 
@@ -4055,7 +4055,7 @@ method takes `inout self`, so the VM cannot run them.
 
 ---
 
-## [ ] Bug 133: A statement starting with `(` continues the previous line as a call
+## [ ] Bug KL-ZQ2K: A statement starting with `(` continues the previous line as a call
 
 **Status:** Open
 
@@ -4066,7 +4066,7 @@ program; a trailing `;` on the previous line works around it.
 
 **Description:** The parser applies a postfix `(` across a newline, so a line that ends
 in an expression followed by a line that starts with `(`, such as `(*list)[i] = v`
-(the only way to write through an `inout` List, Bug 131), parses as one call:
+(the only way to write through an `inout` List, Bug KL-4W8X), parses as one call:
 `(*list).get(j)(*list)[i] = v`. The errors land on the earlier line ("cannot call
 non-function type") and the next statement disappears.
 
@@ -4083,7 +4083,7 @@ and `(*list)[0] = 1` is never checked as its own statement.
 
 ---
 
-## [ ] Bug 134: Calling an `inout self` method on a `let` binding or by-value parameter passes `klar check`
+## [ ] Bug KL-263H: Calling an `inout self` method on a `let` binding or by-value parameter passes `klar check`
 
 **Status:** Open
 

@@ -1161,7 +1161,7 @@ Growth Ledger (Limit band); reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt 54: Five deep-`let` refusal paths have no test
+## [ ] Debt KL-V6ZA: Five deep-`let` refusal paths have no test
 
 **Status:** Open
 **Kind:** test-gap
