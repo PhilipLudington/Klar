@@ -29,10 +29,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: check
-        # A manual dispatch always tests; a scheduled run only when main moved in ~25h.
+        # A manual dispatch always tests; a scheduled run only when main moved in the last
+        # 48h, not 24h: GitHub can start a nightly hours late.
         run: |
           age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$age" -lt 90000 ]; then
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$age" -lt 172800 ]; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"
