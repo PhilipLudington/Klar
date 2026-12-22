@@ -22,9 +22,9 @@ that spawns with `.Pipe` and reads before the child writes.
 
 ---
 
-## [ ] Debt 2: No local gate compiles the Windows or Linux targets
+## [x] Debt 2: No local gate compiles the Windows or Linux targets
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `run-tests.sh:50`, `.github/workflows/ci.yml:128`
 **Due when:** touching `src/compat.zig` or `src/compat_windows.zig`
@@ -37,12 +37,14 @@ Windows and Linux targets, and only after the Linux gate passes.
 runs the Bug 67 type-check for `x86_64-linux-gnu`. It should be red at `fa3c287` and green after.
 
 **Found by:** /qa-review on ci/baseline-zig-016, 2026-09-26 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 3: The compat shim's error mapping and stat paths have no unit tests
+## [x] Debt 3: The compat shim's error mapping and stat paths have no unit tests
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/compat_windows.zig:30` (`mapErr`), `:872` (`getEnvVarOwned`); `src/compat.zig:337`, `:370` (Linux `File.stat`, `statFile`)
 **Due when:** touching `src/compat.zig` or `src/compat_windows.zig`
@@ -61,12 +63,14 @@ path through `compat_windows.io()`, so a new call written against
 `Io.Threaded.global_single_threaded` (Bug 72's cause) fails there.
 
 **Found by:** /qa-review on ci/baseline-zig-016, 2026-09-26 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 4: The registry client's socket path is in no gate
+## [x] Debt 4: The registry client's socket path is in no gate
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/pkg/registry.zig` (`WindowsSocketStream`, `PosixSocketStream`), `scripts/run-registry-test.sh`
 **Due when:** touching `src/pkg/registry.zig`
@@ -78,12 +82,14 @@ Windows path also calls `vtable.netWrite` and `netRead` directly.
 **Payment:** Call `run-registry-test.sh` from `run-tests.sh`, so every CI job runs it.
 
 **Found by:** /qa-review on ci/baseline-zig-016, 2026-09-26 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 5: `klar run` exit codes above 255 and stdin reads are untested
+## [x] Debt 5: `klar run` exit codes above 255 and stdin reads are untested
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/main.zig:3826`; `src/vm_builtins.zig:843`, `src/interpreter.zig:25`, `src/repl.zig:19`
 **Due when:** touching `src/main.zig` `runNativeFileWithOptions` or any `getStdIn`
@@ -96,6 +102,8 @@ reads stdin in the VM, the interpreter or the REPL. Only the LSP's stdin path is
 - A `read_line` program fed one line through a pipe echoes the same output under `--vm` and under `--interpret`.
 
 **Found by:** /qa-review on ci/baseline-zig-016, 2026-09-26 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -199,8 +207,9 @@ about 145 lines, roughly lines 1044–1188) to `src/compat_process.zig`, followi
 
 ---
 
-## [ ] Debt 10: The LLVM 21 check misses a non-numeric argument case and `build.zig`'s search order
+## [x] Debt 10: The LLVM 21 check misses a non-numeric argument case and `build.zig`'s search order
 
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `scripts/test-check-llvm-version.sh`, `scripts/check-llvm-version.sh:14`, `build.zig:177,200`
 **Due when:** touching `scripts/check-llvm-version.sh` · touching `build.zig`
@@ -214,11 +223,14 @@ case like the ci.yml scan that asserts the first element of both `versions` arra
 `build.zig` is `"21"`.
 
 **Found by:** /qa-review on ci/llvm-21-everywhere, 2026-09-29 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 11: The contextual literal hint is untested for `None`, `Ok`/`Err`, tuples, grouping and the sender fallback
+## [x] Debt 11: The contextual literal hint is untested for `None`, `Ok`/`Err`, tuples, grouping and the sender fallback
 
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitExprWithHint` (~4317-4319), `getSenderElementType` (~31242); `test/native/channel_send_literal_width.kl:8`
 **Due when:** touching `emitExprWithHint` in `src/codegen/emit.zig` · touching `test/native/channel_send_literal_width.kl`
@@ -236,6 +248,8 @@ an `--emit-llvm` check (`store i32` for the u32 push, `i64 7` for the send), or 
 that dirties its stack frame with `-1` before the send.
 
 **Found by:** /qa-review on fix/bug-79-integration-crash, 2026-09-29 — TestCov — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -298,8 +312,9 @@ and `map.zig`, before or as part of the Bug 85-87 fixes, so their new code lands
 
 **Found by:** /qa-review WATCH [file-growth], seen on ci-baseline-zig-016, fix/bug-79-integration-crash and fix/bug-83-sender-param (2026-09-27 to 2026-09-29) — Growth — reviewer's reading, not re-verified.
 
-## [ ] Debt 15: Channel endpoint paths through a Set loop, a generic `for` binding and a Receiver index are untested
+## [x] Debt 15: Channel endpoint paths through a Set loop, a generic `for` binding and a Receiver index are untested
 
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` — `emitForLoopSet` binding `semantic_type`, `forBindingType`, `localPathType`'s `.index` arm
 **Due when:** touching `localPathType`, `forBindingType` or the `emitForLoop*` emitters in `src/codegen/emit.zig`
@@ -314,6 +329,8 @@ does not hash), a generic `fn f#[T]` with a `for` binding, `rxl[0].recv()` over
 `List#[Receiver#[i64]]`, and `txs[0].close()` followed by a `recv` that returns `None`.
 
 **Found by:** /qa-review WATCH [test-coverage] on `src/codegen/emit.zig`, seen on fix/bug-83-sender-param, fix/bug-86-channel-field-alias and fix/bug-90-channel-index-for (2026-09-29) — TestCov, GenA — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -339,9 +356,9 @@ reading, not re-verified.
 
 ---
 
-## [ ] Debt 17: Compound `/=`/`%=` by zero and the narrow-index extension are unpinned at most sites
+## [x] Debt 17: Compound `/=`/`%=` by zero and the narrow-index extension are unpinned at most sites
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` — compound division on an element, field and deref (~5370, ~5458, ~5500); `ref arr[k]` (~10470, ~10494) and computed array/slice index (~10330, ~10396); `test/native/runtime_traps.kl`
 **Due when:** touching `emitCheckedIndex` or `emitCheckedDivRem` in `src/codegen/emit.zig` · touching `test/native/runtime_traps.kl`
@@ -361,12 +378,14 @@ through a computed array in `unsigned_index_and_division.kl`.
 **Found by:** /qa-review on fix/bug-74-75-runtime-checks, 2026-09-30 — TestCov (GAPS, and a
 WATCH on `runtime_traps.kl` seen on ci-baseline-zig-016 and fix/bug-83-sender-param) —
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 18: The native runner's trap and timeout branches have no self-test of their own
+## [x] Debt 18: The native runner's trap and timeout branches have no self-test of their own
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `scripts/run-native-tests.sh:201-203`, `:212-213`, `:256-267`, `:309`
 **Due when:** touching `scripts/run-native-tests.sh`
@@ -383,12 +402,14 @@ self-test's command from `RUN_TIMEOUT` with the limit substituted.
 **Found by:** /qa-review on fix/bug-74-75-runtime-checks, 2026-09-30 — TestCov (GAPS, and a
 WATCH on the runner seen on fix/bug-79-integration-crash and fix/bug-90-channel-index-for) —
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 19: `compat.zig`'s open modes, `truncate = false` and `seekTo` are unpinned
+## [x] Debt 19: `compat.zig`'s open modes, `truncate = false` and `seekTo` are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/compat.zig:509-515` (`openFile` modes), `:523-535` (`createFile`), `:377-382` (`seekTo`)
 **Due when:** touching `src/compat.zig`
@@ -405,6 +426,8 @@ on an existing file keeps the old bytes and reads them back through the same han
 **Found by:** /qa-review on fix/bug-68-69-compat-flags, 2026-10-03 — TestCov (GAPS, and a
 WATCH on `compat.zig` test coverage seen on ci-baseline-zig-016 and ci-upgrade-runners-actions)
 — reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -430,9 +453,9 @@ not compiled since.
 
 ---
 
-## [ ] Debt 21: Array-to-slice coercion's heap backing and less common sources are unpinned
+## [x] Debt 21: Array-to-slice coercion's heap backing and less common sources are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitSliceValue` (~32681), struct-literal slice field (~9884), `emitAssignment` (~5144); `test/native/array_to_slice_coercion.kl`
 **Due when:** touching `src/codegen/emit.zig`'s `emitSliceValue` · touching `test/native/array_to_slice_coercion.kl`
@@ -451,12 +474,14 @@ when `emitSliceValue` stack-allocates or is bypassed.
 
 **Found by:** /qa-review on fix/bug-97-array-slice-coercion, 2026-10-04 — QA Test Coverage
 Review GAPS; reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 22: Bug 98's alias test pins two readers, weakly, and fails on unfixed code only some runs
+## [x] Debt 22: Bug 98's alias test pins two readers, weakly, and fails on unfixed code only some runs
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `test/module/type_alias_elements/`; `src/codegen/emit.zig` `resolveExpectedType` (~7952) and the readers routed through it
 **Due when:** touching `test/module/type_alias_elements/` · touching `src/codegen/emit.zig`'s `resolveExpectedType` or `substituteAliases`
@@ -482,6 +507,8 @@ when its reader calls the checker's `resolveTypeExpr` directly.
 **Found by:** /qa-review on fix/bug-98-alias-element-scope, 2026-10-04 — QA Test Coverage
 Review GAPS and WATCH (`emit.zig` `[test-coverage]` seen in 4 prior branches); reviewer's
 reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -539,9 +566,9 @@ takes 200 % 7 (4) through `inout u8`; `ref_inout.kl` reads an i64 above 2^32 thr
 
 ---
 
-## [ ] Debt 25: The native runner's build step has no timeout
+## [x] Debt 25: The native runner's build step has no timeout
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `scripts/run-native-tests.sh` build step (~231); only the run (~244) is under `timeout`
 **Due when:** touching `scripts/run-native-tests.sh`
@@ -557,12 +584,14 @@ build timeout as a FAILED entry reading "build timed out", and add a self-test b
 **Found by:** /qa-review on fix/bug-99-deref-compound-assign, 2026-10-17 — TestCov WATCH
 (`run-native-tests.sh` `[test-coverage]` seen in 3 prior branches, promoted on
 recurrence); reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 26: Bug 106's Cell test pins only `let`/`var` bindings from `Cell.new`, and the Cell match lives in two places
+## [x] Debt 26: Bug 106's Cell test pins only `let`/`var` bindings from `Cell.new`, and the Cell match lives in two places
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `isRcType` (~5927), `isCellExpr` (~5890), `tryGetRcInnerType` (~5818); `test/native/cell_shapes.kl`; `scripts/run-native-tests.sh` `cell_drop_lowering`
 **Due when:** touching `isCellExpr`, `isRcType` or `tryGetRcInnerType` in `src/codegen/emit.zig` · touching `test/native/cell_shapes.kl`
@@ -586,12 +615,14 @@ single Cell match that `tryGetRcInnerType` calls.
 **Found by:** /qa-review on fix/bug-106-cell-get, 2026-10-17 — TestCov GAPS and WATCH,
 GenA WATCH (`emit.zig` `[duplication]` seen in 3 prior branches), GenB WATCH
 (`run-native-tests.sh` `[test-coverage]` seen in 4); reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 27: Byval parameter binding is pinned only for generic functions, not for sret plain functions or methods
+## [x] Debt 27: Byval parameter binding is pinned only for generic functions, not for sret plain functions or methods
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitFunction` (~2385, `isByvalParam(byval_info, llvm_param_idx - 1 - param_offset)`), the method binders (~2052, ~38819); `test/native/generic_byval_sret.kl`
 **Due when:** touching `bindParamAlloca` or `isByvalParam` in `src/codegen/emit.zig` · when method declarations start passing parameters byval
@@ -611,12 +642,14 @@ with `T = Point3`, each asserting a field.
 
 **Found by:** /qa-review on fix/bug-107-generic-fn-param, 2026-10-17 — TestCov GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 28: A String copy read after the original's drop(), and a String read after its List's drop(), are unpinned
+## [x] Debt 28: A String copy read after the original's drop(), and a String read after its List's drop(), are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitStringDrop` (~24032), `emitListDrop` (~18583); `test/native/string_drop.kl`, `test/native/list_string_drop.kl`
 **Due when:** touching `emitStringDrop` or `emitListDrop` in `src/codegen/emit.zig` · touching `test/native/string_drop.kl`
@@ -634,6 +667,8 @@ pin what it does or make reading it a compile error.
 
 **Found by:** /qa-review on fix/bug-108-string-drop, 2026-10-18 — TestCov GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -660,9 +695,9 @@ report) and file it to BUG.md.
 
 ---
 
-## [ ] Debt 30: `xcrunSDKPath`'s fallback branches are unpinned
+## [x] Debt 30: `xcrunSDKPath`'s fallback branches are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/linker.zig` `xcrunSDKPath` (~361-379)
 **Due when:** touching `src/codegen/linker.zig` `findMacOSSDK` or `xcrunSDKPath`
@@ -679,6 +714,8 @@ case above, plus `"/path/MacOSX.sdk\n"` → `"/path/MacOSX.sdk"`.
 
 **Found by:** /qa-review on fix/bug-116-macos-sdk, 2026-10-19 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -701,9 +738,9 @@ re-verified.
 
 ---
 
-## [ ] Debt 32: Native compound assignment's zero-divisor, signed-deref and IR-trap paths are unpinned
+## [x] Debt 32: Native compound assignment's zero-divisor, signed-deref and IR-trap paths are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitCompoundValue`, `emitDerefAssignment`; `test/native/runtime_traps.kl`
 **Due when:** touching `src/codegen/emit.zig` `emitCompoundValue` or `emitNumericOp`
@@ -721,6 +758,8 @@ IR-level trap check in `runtime_traps.kl`, which has no `op=` site.
 
 **Found by:** /qa-review on fix/bug-111-compound-assign-overflow, 2026-10-19 — test-checker
 GAPS and WATCH; reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -790,9 +829,9 @@ branches); reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt 36: Closure parameter metadata and `var`-bound closure calls are untested
+## [x] Debt 36: Closure parameter metadata and `var`-bound closure calls are untested
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `emitClosure` → `paramLocalValue` (~13137), the `var` binder (~5828)
 **Due when:** touching `src/codegen/emit.zig` `emitClosure` · touching `test/native/closure_struct_param.kl`
@@ -806,12 +845,14 @@ a `List#[i64]` and an aliased struct type, and `fn_typed_param_calls.kl` with
 `var g: fn(f64) -> f64 = half` called on `9.0`, each with its own failure return.
 
 **Found by:** /qa-review on fix/bug-113-fn-typed-params, 2026-10-20 — test-checker.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 37: `closure_sig_arena` freeing has no leak-checked test
+## [x] Debt 37: `closure_sig_arena` freeing has no leak-checked test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `closure_sig_arena` (~184, deinit ~718)
 **Due when:** touching `src/codegen/emit.zig` `closure_sig_arena`
@@ -823,6 +864,8 @@ emits a function-typed name under a leak-checking allocator, so a lost `deinit` 
 under `std.testing.allocator`.
 
 **Found by:** /qa-review on fix/bug-113-fn-typed-params, 2026-10-20 — test-checker.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -847,9 +890,9 @@ reading, not re-verified.
 
 ---
 
-## [ ] Debt 39: The Linux link line's `-lm` placement is pinned only by a full CI link
+## [x] Debt 39: The Linux link line's `-lm` placement is pinned only by a full CI link
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/linker.zig` `linkForPlatform` (~291)
 **Due when:** touching `src/codegen/linker.zig` `linkForPlatform`
@@ -865,12 +908,14 @@ ends `"-lfoo", "-lm"`; `.macos` and `.windows` carry no `-lm`.
 
 **Found by:** /qa-review on fix/nightly-linux-libm, 2026-10-20 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 40: The VM's `bool.to_string()` bus-error fix (Bug 118) has no test
+## [x] Debt 40: The VM's `bool.to_string()` bus-error fix (Bug 118) has no test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/vm.zig` `invokeMethod` `to_string` (~1422)
 **Due when:** touching `test/args/string_to_string_backends.kl` · when Bug 122 is fixed
@@ -885,12 +930,14 @@ backend. Natively it stays red until Bug 122 is fixed, so land it with that fix.
 
 **Found by:** /qa-review on fix/bug-118-string-to-string, 2026-10-20 — test-checker GAPS,
 code-reviewer-b; reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 41: `to_string()` on a `String` receiver is tested only natively
+## [x] Debt 41: `to_string()` on a `String` receiver is tested only natively
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `test/args/string_to_string_backends.kl`, `src/vm.zig` `invokeMethod`, `src/interpreter.zig` `to_string`
 **Due when:** when Bug 123 is fixed · touching `test/args/string_to_string_backends.kl`
@@ -905,6 +952,8 @@ and a temporary, growing the copy and checking the source) to
 
 **Found by:** /qa-review on fix/bug-118-string-to-string, 2026-10-20 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -930,9 +979,9 @@ WATCH, promoted on recurrence; reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt 43: Generic enum payload slots and struct-shaped variant stores are unpinned
+## [x] Debt 43: Generic enum payload slots and struct-shaped variant stores are unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `registerMonomorphizedEnum` (~38050), the enum literal's
 `.struct_` store loop (~10962-10976)
@@ -951,12 +1000,14 @@ sizing path could regress silently.
 
 **Found by:** /qa-review on fix/bug-34-enum-payload-layout, 2026-10-21 — test-checker
 GAPS; reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 44: The native runner's IR checks depend on exact value names and GEP spelling
+## [x] Debt 44: The native runner's IR checks depend on exact value names and GEP spelling
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `scripts/run-native-tests.sh` (the `enum_payload_offsets` block, ~152-158, and
 the Bug 73 / Bug 106 IR checks beside it)
@@ -974,6 +1025,8 @@ pattern rather than field position, and a self-test on a fixed IR snippet.
 
 **Found by:** /qa-review on fix/bug-34-enum-payload-layout, 2026-10-21 — code-reviewer and
 test-checker WATCH, promoted on recurrence; reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1001,9 +1054,9 @@ test-checker WATCH, promoted on recurrence; reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt 46: Bug 5's entry-block hoist is IR-checked on one file, and nothing keeps new allocas going through it
+## [x] Debt 46: Bug 5's entry-block hoist is IR-checked on one file, and nothing keeps new allocas going through it
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/emit.zig` `buildEntryBlockAlloca` (~512-546) and its call sites;
 `scripts/run-native-tests.sh` `alloca_entry_block` check
@@ -1028,6 +1081,8 @@ bodies; a runner step that allows `buildAlloca`/`LLVMBuildAlloca` only inside
 and WATCH, code-reviewer-b WATCH (the `emit.zig` and `run-native-tests.sh`
 `[test-coverage]` notes, seen in 9 and 7 prior branches); reviewer's reading, not
 re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1069,9 +1124,9 @@ re-verified.
 
 ---
 
-## [ ] Debt 49: The REPL's assignment check has no test
+## [x] Debt 49: The REPL's assignment check has no test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/checker/statements.zig` `checkAssignment`
 **Due when:** touching `src/checker/statements.zig` · touching `src/repl.zig`
@@ -1087,12 +1142,14 @@ then `a[0] = 9` and assert no error.
 
 **Found by:** /qa-review on fix/bug-63-immutable-assign, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 50: Assignment-target refusals pinned for `=` and `+=` only
+## [x] Debt 50: Assignment-target refusals pinned for `=` and `+=` only
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/checker/expressions.zig` `checkBinary`, `src/checker/type_utils.zig` `checkAssignTarget`
 **Due when:** touching `src/checker/type_utils.zig`
@@ -1107,12 +1164,14 @@ runner reports one result per file), and `test/check/assign_non_place.kl` expect
 
 **Found by:** /qa-review on fix/bug-63-immutable-assign, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 51: Bug 63's `run` and `run --interpret` refusal is unpinned
+## [x] Debt 51: Bug 63's `run` and `run --interpret` refusal is unpinned
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `BUG.md` Bug 63 `**Fix:**`
 **Due when:** touching `src/checker/type_utils.zig` · touching `scripts/run-app-tests.sh`
@@ -1125,12 +1184,14 @@ too, because the checker gates them. Only `check` and `build` are pinned.
 
 **Found by:** /qa-review on fix/bug-63-immutable-assign, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 52: No suite checks `stdlib/` and `benchmarks/` on their own
+## [x] Debt 52: No suite checks `stdlib/` and `benchmarks/` on their own
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `stdlib/*.kl`, `benchmarks/`, `scripts/run-check-tests.sh`
 **Due when:** touching `src/checker/type_utils.zig` · when Bug 130 is taken
@@ -1144,6 +1205,8 @@ benchmarks) and expects each to pass.
 
 **Found by:** /qa-review on fix/bug-63-immutable-assign, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1197,9 +1260,9 @@ reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt 55: The selfhost `OWNERSHIP_XFAIL` classifier's failure branches never run
+## [x] Debt 55: The selfhost `OWNERSHIP_XFAIL` classifier's failure branches never run
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `scripts/run-selfhost-tests.sh:286-327`
 **Due when:** touching `scripts/run-selfhost-tests.sh` · when Bug 132 is taken
@@ -1213,12 +1276,14 @@ a type-error file under an XFAIL name, asserting FAIL for each.
 
 **Found by:** /qa-review on fix/bug-49-exit-status, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 56: Nothing pins the selfhost files' use-after-move counts
+## [x] Debt 56: Nothing pins the selfhost files' use-after-move counts
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/ownership/checker.zig` `moveInitializer`, `scripts/run-selfhost-tests.sh` Phase 1
 **Due when:** touching `src/ownership/checker.zig` · when Bug 132 is taken
@@ -1234,6 +1299,8 @@ count goes up.
 
 **Found by:** /qa-review on fix/bug-115-var-move, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1263,9 +1330,9 @@ runs; `-O0` will not change.
 
 ---
 
-## [ ] Debt 58: `buildLinkCommand`'s branches other than the stack args have no unit test
+## [x] Debt 58: `buildLinkCommand`'s branches other than the stack args have no unit test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/codegen/linker.zig` `buildLinkCommand` (~147-341)
 **Due when:** touching `src/codegen/linker.zig` `buildLinkCommand`
@@ -1287,6 +1354,8 @@ target from a non-Windows host uses `aarch64-w64-mingw32-gcc` with `-Wl,--stack,
 **Found by:** /qa-review on fix/windows-main-thread-stack, 2026-10-23 — test-checker GAPS
 and WATCH (also seen on fix-bug-116-macos-sdk, fix-nightly-linux-libm); reviewer's reading,
 not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1311,9 +1380,9 @@ re-verified.
 
 ---
 
-## [ ] Debt 60: The ownership pass's move-before-define order has no regression test
+## [x] Debt 60: The ownership pass's move-before-define order has no regression test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/ownership/checker.zig` `analyzeLet`/`analyzeVar` (~257, ~264)
 **Due when:** touching `src/ownership/checker.zig`
@@ -1331,12 +1400,14 @@ swapping the order back.
 
 **Found by:** /qa-review on fix/ownership-move-tracking, 2026-10-24 — test-checker;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 61: The ownership pass's branch merge, assignment and Copy lookup have unpinned edge cases
+## [x] Debt 61: The ownership pass's branch merge, assignment and Copy lookup have unpinned edge cases
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/ownership/checker.zig` (`endBranch`/`finishBranches` ~652-684, loop and closure `returned` restore ~498-526, `analyzeAssign` ~462-483, `isCopyFromTypeExpr` ~150), `src/main.zig` `ownershipTypeLookup`
 **Due when:** touching `src/ownership/checker.zig`
@@ -1357,6 +1428,8 @@ alias.
 
 **Found by:** /qa-review on fix/ownership-move-tracking, 2026-10-24 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-10-25 — review no longer files test gaps (Philip's call; Workflow
+sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1481,9 +1554,9 @@ touching `src/meta_query.zig` · touching `src/ast.zig`
 
 ---
 
-## [ ] Debt 69: The version's pre-release branch is never exercised
+## [x] Debt 69: The version's pre-release branch is never exercised
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/version.zig`
 **Due when:** touching `src/version.zig` · before the first pre-release version in `build.zig.zon`
@@ -1499,12 +1572,14 @@ Zig unit test that formats `"0.7.0-dev"` and asserts `string == "0.7.0-dev"` and
 
 **Found by:** /qa-review on chore/version-0.6.0, 2026-10-24 — test-checker, code-reviewer-a;
 reviewer's reading, not re-verified.
+**Closed:** 2026-12-22 — review no longer files test gaps (Philip's call, 2026-10-25).
+Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 70: The install and REPL guides' sample versions are not checked
+## [x] Debt 70: The install and REPL guides' sample versions are not checked
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `docs/getting-started/installation.md:140`, `docs/getting-started/installation.md:168`, `docs/getting-started/repl-guide.md:14`
 **Due when:** touching `docs/getting-started/installation.md` · touching `docs/getting-started/repl-guide.md` · touching `build.zig.zon`
@@ -1518,6 +1593,8 @@ version bump can leave them stale with every gate green.
 
 **Found by:** /qa-review on chore/version-0.6.0, 2026-10-24 — test-checker; reviewer's
 reading, not re-verified.
+**Closed:** 2026-12-22 — review no longer files test gaps (Philip's call, 2026-10-25).
+Re-file by hand if this test is ever wanted.
 
 ---
 
@@ -1594,9 +1671,9 @@ seen in 3 branches); reviewer's reading, not re-verified.
 
 ---
 
-## [ ] Debt KL-V6ZA: Five deep-`let` refusal paths have no test
+## [x] Debt KL-V6ZA: Five deep-`let` refusal paths have no test
 
-**Status:** Open
+**Status:** Closed — not paid
 **Kind:** test-gap
 **Where:** `src/checker/type_utils.zig` `checkAssignTarget` / `isMutable`, `src/checker/checker.zig` `checkMethodCallImpl` (through-reference lookup)
 **Due when:** touching `src/checker/type_utils.zig` · touching `checkMethodCallImpl` in `src/checker/checker.zig`
@@ -1615,3 +1692,5 @@ test using `y[0] = 2` and `y.x = 2`.
 
 **Found by:** /qa-review on fix/bug-130-deep-let, 2026-10-23 — test-checker GAPS;
 reviewer's reading, not re-verified.
+**Closed:** 2026-12-22 — review no longer files test gaps (Philip's call, 2026-10-25).
+Re-file by hand if this test is ever wanted.
