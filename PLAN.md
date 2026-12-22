@@ -23,12 +23,12 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
-- [x] Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
+- [x] KL-89NY Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
       again, in the run before PR 82's 8M-stack fix merged —
       https://github.com/PhilipLudington/Klar/actions/runs/40099558667 (found: nightly
       2026-10-24) (completed 2026-10-24: already fixed by PR 82, 8bb8667, whose branch run
       40027464427 was green on every job; main since then is docs only)
-- [x] Nightly CI red at 25bfe92 (Windows (full suite)) — selfhost checker parity
+- [x] KL-BZFB Nightly CI red at 25bfe92 (Windows (full suite)) — selfhost checker parity
       `many_params` exits non-zero with no output (`selfhost-too-strict`): a stack overflow.
       Since f7cccf6 (Bug 5: every alloca in the entry block) the selfhost `checker_parity`
       binary uses ~128K of stack per level of binary-expression nesting (~80K before), so
@@ -41,39 +41,39 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (Philip, 2026-10-23; `docs/decisions/2026-10-23-windows-main-thread-stack.md`).
       (completed 2026-10-23: every Windows link reserves an 8M main-thread stack, MSVC
       `/STACK` and MinGW `--stack`)
-- [x] Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23) (completed 2026-10-23)
-- [ ] Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
-- [ ] Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. (Philip, 2026-10-23; same record)
-- [x] Nightly CI red at cde6bdf (Linux x86_64 (gate)) — `float_compound_assign` fails to
+- [x] KL-AHKJ (done 2026-10-23) Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23)
+- [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
+- [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. (Philip, 2026-10-23; same record)
+- [x] KL-EXUT Nightly CI red at cde6bdf (Linux x86_64 (gate)) — `float_compound_assign` fails to
       link: `undefined reference to 'fmod'`, since f64 `%` lowers to libm's `fmod` and the
       Linux link line has no `-lm` — https://github.com/PhilipLudington/Klar/actions/runs/39440684403
       (found: nightly 2026-10-20) (completed 2026-10-20: every Linux link ends with `-lm`)
-- [x] Nightly CI red at b663b0c (macOS (full suite)) — Bug 116: the macOS linker gets the
+- [x] KL-CWYG Nightly CI red at b663b0c (macOS (full suite)) — Bug 116: the macOS linker gets the
       Command Line Tools SDK, not the active toolchain's, and the runner's `ld` cannot read
       that SDK's `libSystem.B.tbd` — https://github.com/PhilipLudington/Klar/actions/runs/39132726672
       (found: nightly 2026-10-18) (completed 2026-10-19: the SDK comes from
       `xcrun --show-sdk-path`)
 
 **CI (blocks every PR: the workflow has been red since 2026-04-20)**
-- [x] CI — baseline the stale workflow: change only Zig 0.15.2 → 0.16.0 (all four jobs) and
+- [x] KL-VJK5 CI — baseline the stale workflow: change only Zig 0.15.2 → 0.16.0 (all four jobs) and
       add `workflow_dispatch`; leave runners, LLVM and action versions as they are. Record
       every job's result and the runner image each one reports. Each failure that is not the
       workflow itself (a real Linux, macOS or Windows test failure) becomes a BUG.md entry and
       is fixed before the upgrade line. Done when every job is green on the old
       infrastructure. Red since 2026-04-20; blocks PR 43. (Philip, 2026-09-26) (completed
       2026-09-27, PR 44: all five jobs green in run 36299203501 after Bugs 67, 72, 73)
-- [x] Bug 66 — port `src/compat.zig` and `src/main.zig` stdio to Windows on Zig 0.16, on the
+- [x] KL-672X Bug 66 — port `src/compat.zig` and `src/main.zig` stdio to Windows on Zig 0.16, on the
       baseline branch (`ci/baseline-zig-016`), so one PR takes CI from red to every job green.
       Only the Windows CI jobs can prove the port, and they only run with the baseline's Zig
       pin. No `continue-on-error`: the baseline PR waits for the port. Done when
       `zig build -Dtarget=x86_64-windows` and `-Dtarget=aarch64-windows` compile locally and
       both Windows jobs are green. (Philip, 2026-09-26: "get Windows working first")
       (completed 2026-09-27, PR 44)
-- [x] PR 43 (Bugs 15–17): once the baseline + port PR merges, rebase `fix/gc-reachability`
+- [x] KL-ZG7V PR 43 (Bugs 15–17): once the baseline + port PR merges, rebase `fix/gc-reachability`
       onto `main`, push `--force-with-lease`; it merges when its CI is green. (completed
       2026-09-29: merged as `4584f02` on local gates green at `225f232`, 2158 passed; PRs
       run no CI since 2026-09-28)
-- [x] CI — upgrade runners and actions: `ubuntu-latest` → `ubuntu-26.04`, `ubuntu-24.04-arm` →
+- [x] KL-8PEN CI — upgrade runners and actions: `ubuntu-latest` → `ubuntu-26.04`, `ubuntu-24.04-arm` →
       `ubuntu-26.04-arm`, `macos-latest` → `macos-26` (the baseline run reported
       `macos-26-arm64`, 20260907.0351); `windows-latest` stays;
       `actions/checkout` v4 → v7, `actions/setup-python` v5 → v7, `actions/cache` v4 → v6; add
@@ -85,7 +85,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (Philip, 2026-09-26) (completed 2026-09-28, PR 45: all five jobs green in run
       36476998913 at `e8846bb`, after Bugs 76 and 78; the same PR moves CI to nightly on
       `main` and by hand, off PRs and merges, per the 2026-09-28 decision)
-- [x] CI — one LLVM version on every build: 21. Today the builds use 17 on Linux and macOS CI
+- [x] KL-ZU7V CI — one LLVM version on every build: 21. Today the builds use 17 on Linux and macOS CI
       (`apt llvm-17`, `brew llvm@17`), 18.1.8 on Windows CI (vovkos), and 21.1.8 locally
       (Homebrew `llvm`, which `build.zig` `detectLLVMPrefix` finds first). Move Linux to
       `llvm-21-dev` (packaged on Ubuntu 26.04), macOS to `brew install llvm@21`, and Windows
@@ -95,7 +95,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       only one platform today could come from LLVM rather than Klar. (Philip, 2026-09-26)
       (completed 2026-09-29, PR 46: all five jobs green in dispatched run 36530730189 at
       `5c07a47`, each LLVM job logging `LLVM 21 at <prefix>`; merged as `c79cb8b`)
-- [x] CI — protect `main` with no required status check: block deletion and force-push
+- [x] KL-ZAWT CI — protect `main` with no required status check: block deletion and force-push
       (non-fast-forward) only. A required `Linux x86_64 (gate)` check was rejected because
       no check runs on a PR since the 2026-09-28 nightly-only move, so it would block every
       PR. Done by enabling the repository ruleset 12199325 ("Ruleset Alpha", created
@@ -105,25 +105,25 @@ in user programs first, then checker/contract correctness, then tooling, then de
       lists `deletion` and `non_fast_forward` and nothing else)
 
 **v0.6.0 cut set (blocks Phase 1: the tagged release; approved by Philip 2026-10-17)**
-- [x] Deref compound assignment — Bug 99: `*p += …` and every other `op=` through an `inout`
+- [x] KL-ZJXK Deref compound assignment — Bug 99: `*p += …` and every other `op=` through an `inout`
       parameter hangs the compiler (`u8`) or fails LLVM verification (`i32`), because the
       load type is `LLVMGetElementType` of an opaque pointer (`src/codegen/emit.zig:5518`).
       (qa-review 2026-09-30) (completed 2026-10-17, fix/bug-99-deref-compound-assign)
-- [x] Cell — Bug 106: a second `let x: T = cell.get()` after `cell.set(v)` segfaults the
+- [x] KL-22PQ Cell — Bug 106: a second `let x: T = cell.get()` after `cell.set(v)` segfaults the
       native program; `test/native/cell_basic.kl` crashes and passes. (found: PR 56 exit-code
       count, 2026-10-04) (completed 2026-10-17, fix/bug-106-cell-get: the crash was a Cell
       dropped as an Rc at scope exit)
-- [x] Generic function-typed parameters — Bug 107: `apply#[T](f: fn(T) -> T, x: T)` calling
+- [x] KL-JB2K Generic function-typed parameters — Bug 107: `apply#[T](f: fn(T) -> T, x: T)` calling
       `f(x)` segfaults the native program; `test/native/meta_pure_generic.kl` crashes and
       passes. (found: PR 56 exit-code count, 2026-10-04) (completed 2026-10-17,
       fix/bug-107-generic-fn-param: a generic body read its byval parameters' pointers as
       their values)
-- [x] String drop — Bug 108: any use of a `String` after `.drop()` segfaults the native
+- [x] KL-X5DS String drop — Bug 108: any use of a `String` after `.drop()` segfaults the native
       program; `test/native/string_drop.kl` crashes and passes. Land Bug 7's widened fix
       (default expects 0) with or after these three. (found: PR 56 exit-code count,
       2026-10-04) (completed 2026-10-17, fix/bug-108-string-drop: `drop()` freed the
       header every String method reads; it now resets it to empty)
-- [x] Compound-assignment overflow — Bugs 111, 117: native `+=`, `-=` and `*=` wrap silently
+- [x] KL-F3QW Compound-assignment overflow — Bugs 111, 117: native `+=`, `-=` and `*=` wrap silently
       on overflow while `a = a + 1` traps; route them through the `*.with.overflow`
       path (`src/codegen/emit.zig` `emitAssignment`, `emitDerefAssignment` ~5479). The
       same arms build integer instructions on an `f64`, so no float `op=` builds (Bug 117).
@@ -132,7 +132,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       before the performance baseline. (qa-review 2026-10-17) (completed 2026-10-19:
       every `op=` target computes its value through `emitCompoundValue`, the arithmetic
       `emitBinary` uses)
-- [x] Function-typed parameter calls — Bugs 113, 114: a call through a parameter typed
+- [x] KL-YF6E Function-typed parameter calls — Bugs 113, 114: a call through a parameter typed
       `fn(f64) -> f64` (any signature other than i32) fails native LLVM verification,
       in plain and generic functions, because the call is typed `fn(..i32) -> i32`
       (Bug 113); a closure that reads a field of its struct parameter fails native
@@ -142,7 +142,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (found: fix/bug-107-generic-fn-param, 2026-10-17) (completed 2026-10-20: every
       binder records a function-typed name's signature, and closure parameters bind
       through `paramLocalValue` as plain-function parameters do)
-- [x] String from `.to_string()` — Bug 118: `let s: String = "abc".to_string()` then
+- [x] KL-Y32V String from `.to_string()` — Bug 118: `let s: String = "abc".to_string()` then
       `s.len()` (or any other use) segfaults natively and under `klar run`; `--interpret`
       and `String.from("abc")` work. Added to the cut set by Philip 2026-10-20: turning a
       `string` into a `String` is ordinary in a trial program, and it crashes with no
@@ -150,30 +150,30 @@ in user programs first, then checker/contract correctness, then tooling, then de
       `docs/decisions/2026-10-20-bug-118-in-cut-set.md`) (completed 2026-10-20: native
       lowers `to_string()` on a `string` or `String` receiver instead of falling through
       to `i32 0`, and the VM frees only bytes it allocated)
-- [x] Bug 34 — codegen `getTypeSize` sizes `char` as 1 byte and omits padding; enum payload
+- [x] KL-HCEP Bug 34 — codegen `getTypeSize` sizes `char` as 1 byte and omits padding; enum payload
       stores overlap (`src/codegen/emit.zig:38333`, `:38342`). (qa-audit 2026-09-04)
       (completed 2026-10-21: payload slot sizes and offsets come from the data layout of
       the payload's LLVM types)
-- [x] Bug 5 — builtin emitters alloca at the call site; `fs_stat`/`process_run` in a loop
+- [x] KL-23SS Bug 5 — builtin emitters alloca at the call site; `fs_stat`/`process_run` in a loop
       grow the stack every iteration (`emit.zig`); hoist to the entry block. (qa-review 2026-09-03)
       (completed 2026-10-22: every alloca in `emit.zig`, not only the builtins', goes
       through `buildEntryBlockAlloca`, which hoists into the insert block's function)
-- [x] Bug 63 — `let x = 1; x = 2` passes `klar check` and compiles natively (`src/checker/expressions.zig:392`
+- [x] KL-D3CB Bug 63 — `let x = 1; x = 2` passes `klar check` and compiles natively (`src/checker/expressions.zig:392`
       never reads `sym.mutable`; the statement-level check at `statements.zig:78` is unreachable).
       Check mutability in the binary-assign path; failing test first. (qa-audit 2026-09-05)
       (completed 2026-10-22: every `=` and `op=` target goes through `checkAssignTarget`,
       which refuses a bare `let` or parameter name; element and field writes are Bug 130)
-- [x] Bug 49 — `build`/`check` exit 0 on failure at `e7b54e7` (`src/main.zig:3420`). Fix it
+- [x] KL-5MXF Bug 49 — `build`/`check` exit 0 on failure at `e7b54e7` (`src/main.zig:3420`). Fix it
       directly: the failing test (a broken file, expect a non-zero exit from both commands) is
       the measurement; if it passes at HEAD, keep it as the regression test and close the
       bug. (qa-audit 2026-09-04) (completed 2026-10-23, with Bug 77: every failure path of
       `build` and `check` returns `error.CommandFailed`, which `main` turns into exit 1)
-- [x] Bug 44 — `process_run` space-joins `args` into one `popen` shell string, so argument
+- [x] KL-QY58 Bug 44 — `process_run` space-joins `args` into one `popen` shell string, so argument
       boundaries are lost and metacharacters execute (`src/codegen/emit.zig`
       `emitProcessRun`). (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
       (completed 2026-10-26: every argument is quoted for the shell by
       `klar_procrun_quote_arg`; `cmd` stays a shell command line)
-- [x] Bug 56 — `klar run` writes its binary to the predictable `/tmp/klar-run-<seconds>`
+- [x] KL-UWDG Bug 56 — `klar run` writes its binary to the predictable `/tmp/klar-run-<seconds>`
       without `O_EXCL` (`src/main.zig` `runNativeFileWithOptions`); a unique 0700 temp
       directory. (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
       The binary keeps its `klar-run` name, inside the new directory (code:
@@ -190,7 +190,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (completed 2026-10-27: `klar run` builds into a fresh `klar-run-*` directory made by
       `mkdtemp`, 0700, under `$TMPDIR` or `/tmp`; on Windows under `%TEMP%`)
       Reviewed: 2026-10-27 fa6a00c0 (gaps 7, Philip 2)
-- [x] Bug 51 — a parse error in an imported module is swallowed by `catch continue` and the
+- [x] KL-7VA7 Bug 51 — a parse error in an imported module is swallowed by `catch continue` and the
       build reports success (`src/main.zig`, four discovery loops); make it fatal, as the
       test runner does. (Philip, 2026-10-25: before v0.6.0) (qa-audit 2026-09-04)
       Under `check --partial` an imported module's parse error is a diagnostic like the
@@ -206,14 +206,14 @@ in user programs first, then checker/contract correctness, then tooling, then de
       Reviewed: 2026-10-27 e723e687 (gaps 1, Philip 0)
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
-- [x] Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
+- [x] KL-HSDT Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
       (`src/ownership/checker.zig` `analyzeVar`, where `analyzeLet` does), so both names
       share one String and `klar check` passes. Lands before the design below, which
       relies on the checker refusing a use after a move; Bugs 52 (build skips the
       ownership pass) and 49 (`check` exits 0 on failure) are the other two gaps.
       (found: PR 65 side note, 2026-10-18) (completed 2026-10-23: `let` and `var`
       initializers both go through `moveInitializer`; a plain `b = a` assignment is Bug 135)
-- [x] Design — explicit move/clone: write a design section (docs/design/) making a
+- [x] KL-AXBK Design — explicit move/clone: write a design section (docs/design/) making a
       move or a copy of a non-Copy value explicit at the use site, with keywords
       `move a` and `clone a`; `clone` dispatches to the `Clone` trait the way `==`
       does to `Eq`, and calling `a.clone()` directly becomes an error. No code until
@@ -222,7 +222,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       its § 8; writing it found Bugs 136 and 137; § 8 Q1–Q4 answered 2026-10-24,
       `docs/decisions/2026-10-24-move-clone-open-questions.md`); approved 2026-10-24
       (`docs/decisions/2026-10-24-move-clone-approved.md`)
-- [x] Ownership move tracking — Bugs 135, 137, 132: move/clone rollout step 1
+- [x] KL-F8KY Ownership move tracking — Bugs 135, 137, 132: move/clone rollout step 1
       (`docs/design/explicit-move-clone.md` § 7), the § 6 move-checker prerequisites in
       `src/ownership/checker.zig`. Bug 136 waits: its receiver half for step 2¾, its
       argument half for step 2½ and a selfhost migration to `ref` parameters (Philip,
@@ -236,12 +236,12 @@ in user programs first, then checker/contract correctness, then tooling, then de
       passes `klar check`)
 
 **Crashes and wrong results in running programs**
-- [x] Native channels — Bug 90: a `Sender` reached by an index (`txs[0].send(v)`) or a `for`
+- [x] KL-J48A Native channels — Bug 90: a `Sender` reached by an index (`txs[0].send(v)`) or a `for`
       binding is not an endpoint; the send is dropped and the receiver hangs,
       `src/codegen/emit.zig:7795-7823`. (qa-review 2026-09-29) (completed 2026-09-29: an
       array or List index reads its element's declared type, and a `for` binding records
       its annotated type)
-- [x] native codegen — Bug 89: a non-channel type alias lowers to `i32` in `namedTypeToLLVM`
+- [x] KL-RSZ2 native codegen — Bug 89: a non-channel type alias lowers to `i32` in `namedTypeToLLVM`
       (`src/codegen/emit.zig:7418-7433`): `type Id = i64` parameters fail verification and
       `type P = (i64, i64)` then `pair.0` segfaults the compiler. (qa-review 2026-09-29)
       (completed 2026-09-29: an alias lowers as the type it names, and a private alias is
@@ -249,110 +249,109 @@ in user programs first, then checker/contract correctness, then tooling, then de
       type, struct field and cast target resolves its declared type, so a struct, unsigned
       or string alias also reads as its target. A collection's element type, as in
       `List#[Id]`, still reaches the checker unscoped across modules)
-- [x] Native channels — Bugs 86 + 87: a `Sender` reached through a struct or tuple field
+- [x] KL-7FYG Native channels — Bugs 86 + 87: a `Sender` reached through a struct or tuple field
       (`w.tx.send(v)`, `src/codegen/emit.zig:31095`), or declared through a type alias
       (`getChannelTypeInfo`, `:7786`), is not recognised as an endpoint. The send is dropped
       and the receiver hangs. (qa-review 2026-09-29) (completed 2026-09-29: every channel
       test reads one path, `channelEndpointOf`, over the declared type of a local or a field
       path rooted at one; an aliased endpoint parameter lowers as the spelled-out one)
-- [x] stdlib integration — Bug 79: the natively built `test/module/integration/main.kl`
+- [x] KL-BPM8 stdlib integration — Bug 79: the natively built `test/module/integration/main.kl`
       crashes in about 3% of runs (6 of 200: SIGABRT ×4, SIGSEGV ×2) and reddens
       `./run-tests.sh` on unrelated PRs. Reproduce under a sanitizer or with a heap-poisoning
       allocator to find the stdlib module or codegen path, then fix. (found: second sighting,
       2026-09-29, `plan/protect-main`) (completed 2026-09-29: `List.push` stored a u32
       literal above i32 max as 8 bytes, overflowing `sha256` `init_k`'s buffer; push, send
       and tuple elements now emit a literal at its hinted width)
-- [x] Native channels — Bug 83: `send` on a `Sender#[T]` function parameter emits no code
+- [x] KL-4D8D Native channels — Bug 83: `send` on a `Sender#[T]` function parameter emits no code
       and the receiver blocks forever, `src/codegen/emit.zig:12370`, `:31070`. (qa-review
       2026-09-29) (completed 2026-09-29: parameters and `var`s record their channel fields
       as a `let` does)
-- [x] contextual literal width — Bug 84: a bare `None` in a tuple element or `push` argument
+- [x] KL-2TTN contextual literal width — Bug 84: a bare `None` in a tuple element or `push` argument
       is emitted as `i32 0` (wrong tuple values, an uninitialized optional payload),
       `src/codegen/emit.zig:~4481`. (qa-review 2026-09-29) (completed 2026-09-29: a hinted
       bare `None` is the hinted optional's none value)
-- [x] Native codegen — Bugs 74 + 75: runtime checks that let undefined behavior through. A
+- [x] KL-7AKG Native codegen — Bugs 74 + 75: runtime checks that let undefined behavior through. A
       negative `i8`/`i16` index passes the bounds check (zext) and the GEP sign-extends it
       (`src/codegen/emit.zig:9898`, `:5160`, `:9957`); integer `/` and `%` have no zero or
       MIN/-1 check (`:4570`). One branch; both fail into `emitTrap`. (qa-review 2026-09-27)
       (completed 2026-09-30: every trapping index check is `emitCheckedIndex`, which checks
       and addresses with one index extended by its own signedness; every integer `/`, `%`,
       `/=` and `%=` is `emitCheckedDivRem`, which traps on a zero divisor and signed MIN / -1)
-- [x] Platform layer — Bugs 68 + 69: `src/compat.zig` hard-codes Linux flag values that are
+- [x] KL-QYT6 Platform layer — Bugs 68 + 69: `src/compat.zig` hard-codes Linux flag values that are
       wrong on macOS, so `createFile` ignores `truncate`/`exclusive` (`:525-528`; a shorter
       rewrite keeps the old tail) and `deleteTree` never removes directories (`:659`). Replace
       every literal with `std.c.O{…}` / `std.c.AT.REMOVEDIR`. (qa-review 2026-09-26)
       (completed 2026-10-03: every `openat`, `unlinkat`, `lseek` and statx flag in
       `compat.zig` is std's per-target constant, and an exclusive create of an existing
       file is `PathAlreadyExists`)
-- [x] Array-to-slice coercion — Bug 97: `let s: [i32] = arr` and `= @repeat(…)` store the
+- [x] KL-R58W Array-to-slice coercion — Bug 97: `let s: [i32] = arr` and `= @repeat(…)` store the
       array's bytes into the slice slot, because only an array literal goes through
       `convertArrayToSlice` (`src/codegen/emit.zig` ~2636, ~2807, ~9901); the program
       crashes (SIGBUS) or reads a wrong length. (found: Builder 2026-09-30, Bug 74's test)
       (completed 2026-10-04: every `let`/`var` declared `[T]`, every plain `=` to a slice
       variable and every slice field initializer stores through `emitSliceValue`, which
       converts any array value; a plain `=` to a slice was a third copy of the bug)
-- [x] Type alias scope — Bug 98: `List#[Id]` of a module-private alias crashes the compiler
+- [x] KL-WX9G Type alias scope — Bug 98: `List#[Id]` of a module-private alias crashes the compiler
       when another module declares its own `Id`; the element-type readers
       (`getListTypeInfo`, `src/codegen/emit.zig:7795`, and the array, slice, `List.new` and
       `Map.new` readers) ask the checker directly instead of going through Bug 89's
       substitution. (qa-review 2026-09-30) (completed 2026-10-04: every checker read of a
       type expression in the emitter goes through `resolveExpectedType`, which substitutes
       the module's own aliases first)
-- [x] Bugs 15 + 16 + 17 — GC: allocation no longer collects; the VM collects at the top of each
+- [x] KL-EA7P (done 2026-09-26) Bugs 15 + 16 + 17 — GC: allocation no longer collects; the VM collects at the top of each
       instruction (`GC.collectIfRequested`), and `markValue` traces Future payloads. Stress-GC
       runs live in the unit tests (`src/vm_gc_test.zig`); the runner flag stays the Phase 0 task
       (departed: collect at safe points, not temp-root each caller). (qa-audit 2026-09-04)
-      (completed 2026-09-26)
-- [ ] Bug 18 — VM carries no integer width: i128 arithmetic + no-op `.trunc#` (`src/vm.zig:1292`,
+- [ ] KL-ZDA9 Bug 18 — VM carries no integer width: i128 arithmetic + no-op `.trunc#` (`src/vm.zig:1292`,
       `:1381`); carry the declared width in the value or opcode. (blocks Phase 0: the
       three-backend parity test, seeded with this trigger) (qa-audit 2026-09-04)
-- [ ] Bugs 19 + 20 — interpreter `%` is Euclidean (`src/interpreter.zig:749,769`) and `len`
+- [ ] KL-HAHJ Bugs 19 + 20 — interpreter `%` is Euclidean (`src/interpreter.zig:749,769`) and `len`
       is tagged `usize` (`:2818`, `:1177`). One branch. (blocks Phase 0: the three-backend
       parity test, seeded with these triggers) (qa-audit 2026-09-04)
-- [ ] Bug 21 — interpreter `checkedAdd/Sub/Mul` overflow i128 before their own check
+- [ ] KL-S9YY Bug 21 — interpreter `checkedAdd/Sub/Mul` overflow i128 before their own check
       (`src/interpreter.zig:786`); `@addWithOverflow`. (crash: the interpreter panics)
       (qa-audit 2026-09-04)
-- [ ] Bugs 60 + 61 + 62 — VM pattern matching is unimplemented but runs: `op_match_variant`
+- [ ] KL-U9CD Bugs 60 + 61 + 62 — VM pattern matching is unimplemented but runs: `op_match_variant`
       always pushes true (`src/vm.zig:966`), `op_is_type` emitted with no operand while the VM
       reads two bytes (`src/compiler.zig:966`, `src/vm.zig:882`), or-pattern success jump never
       patched (`src/compiler.zig:1503`). One branch: implement variant/type matching in the VM
       or refuse them at compile time; patch every `end` jump. (crash: Bug 62 runs the VM off
       the chunk) (qa-audit 2026-09-05)
-- [ ] Bug 48 — REPL resets the AST arena every line while function bodies point into it
+- [ ] KL-7GYD Bug 48 — REPL resets the AST arena every line while function bodies point into it
       (`src/repl.zig:228`); declarations get a non-reset arena. (crash: use-after-free)
       (qa-audit 2026-09-04)
-- [ ] Bug 8 — `tcp_write` to a closed peer kills the process with SIGPIPE. (crash)
+- [ ] KL-AVXC Bug 8 — `tcp_write` to a closed peer kills the process with SIGPIPE. (crash)
       (qa-review 2026-09-03)
 
 **Checker correctness (programs the checker should refuse or type differently)**
-- [ ] Bug 31 — `@sizeOf` no padding, `i128` = 8 (`src/checker/builtins_check.zig:675`).
+- [ ] KL-KK75 Bug 31 — `@sizeOf` no padding, `i128` = 8 (`src/checker/builtins_check.zig:675`).
       (crash: a write sized by it overruns) (qa-audit 2026-09-04)
-- [ ] Bug 36 — `@fn_ptr(builtin)` yields a null pointer (`builtins_check.zig:523`,
+- [ ] KL-5KCF Bug 36 — `@fn_ptr(builtin)` yields a null pointer (`builtins_check.zig:523`,
       `emit.zig:14456`); reject in the checker. (crash: the C side calls NULL)
       (qa-audit 2026-09-04)
 
 **Three-backend contract**
-- [ ] Bugs 41 + 42 — `parse_int`/`parse_float` grammar and `debug` float form differ per
+- [ ] KL-CZ4Q Bugs 41 + 42 — `parse_int`/`parse_float` grammar and `debug` float form differ per
       backend (`emit.zig:17432`, `vm_builtins.zig:427`). One branch, one grammar. (blocks
       Phase 0: the three-backend parity test, seeded with these triggers) (qa-audit 2026-09-04)
-- [ ] Bug 40 — native `debug` primitive: truncating 64-byte buffer, dangling alloca pointer,
+- [ ] KL-4ZNC Bug 40 — native `debug` primitive: truncating 64-byte buffer, dangling alloca pointer,
       sign-extended unsigned (`src/codegen/emit.zig:15398`). (crash: the dangling pointer)
       (qa-audit 2026-09-04)
-- [ ] Bug 45 — `env_get` `strdup` into a Copy `string` (`emit.zig:26961`); first check whether
+- [ ] KL-S8QE Bug 45 — `env_get` `strdup` into a Copy `string` (`emit.zig:26961`); first check whether
       the HEAD return type is owned, then fix or close. (Philip, 2026-10-24: keeps its line,
       a move/clone § 6 prerequisite) (qa-audit 2026-09-04)
-- [ ] Bug 46 — `operandBytes(.op_closure)` ignores upvalue descriptors; `disasm` desyncs
+- [ ] KL-YUPN Bug 46 — `operandBytes(.op_closure)` ignores upvalue descriptors; `disasm` desyncs
       (`src/bytecode.zig:491`). (crash: `klar disasm` can panic) (qa-audit 2026-09-04)
 
 **CLI, driver and LSP**
-- [x] Bug 142 — `klar check --scope-at` on a file with no imports panics ("Invalid free",
+- [x] KL-H49P Bug 142 — `klar check --scope-at` on a file with no imports panics ("Invalid free",
       exit 134): the scope slice comes from the checker's arena and `checkFile` frees it
       with the general-purpose allocator (`src/main.zig:4567`). (crash)
       (found: fix/bug-51-import-parse-error, 2026-10-27) (completed 2026-10-27, qa-fix)
-- [ ] Bug 52 — ownership analysis only in `check`, entry module only (`src/main.zig:4645`);
+- [ ] KL-KFWY Bug 52 — ownership analysis only in `check`, entry module only (`src/main.zig:4645`);
       run it in every pipeline over every module. (Philip, 2026-10-24: keeps its line, a
       move/clone § 6 prerequisite) (qa-audit 2026-09-04)
-- [ ] Bugs 54 + 57 — `klar update` deletes `klar.lock` first (`src/main.zig:6464`); git
+- [ ] KL-QNB6 Bugs 54 + 57 — `klar update` deletes `klar.lock` first (`src/main.zig:6464`); git
       dependencies silently skipped (`:6375`). One branch. (data loss: the user's lock file)
       (qa-audit 2026-09-04)
 
@@ -370,20 +369,20 @@ fix lands with a failing test and stays fixed.
   (7, 9, 10, 11, 12) each measured and either closed or moved to `Open` with a repro.
 
 ### Tasks
-- [ ] Add `scripts/run-parity-tests.sh`: run every file in `test/parity/` on all three backends
+- [ ] KL-Q25M Add `scripts/run-parity-tests.sh`: run every file in `test/parity/` on all three backends
       and fail on any output difference; seed it with the Bug 18/19/20/41/42 triggers.
-- [ ] Expose stress-GC (`stress_gc = true`) through a runner flag and run the VM suite under
+- [ ] KL-8F7H Expose stress-GC (`stress_gc = true`) through a runner flag and run the VM suite under
       it once in `run-tests.sh`; seed `test/vm/` with the Bug 15/16/17 triggers.
-- [ ] Extend the stress-GC seeds past the stack roots the Bugs 15–17 tests cover. Add three
+- [ ] KL-DWKS Extend the stress-GC seeds past the stack roots the Bugs 15–17 tests cover. Add three
       programs: (1) a string in a global and a closure capturing a local string, first as
       an open upvalue and then closed, each allocating again before it is read back; (2)
       `op_array` → `op_array_push`, `op_tuple`, `op_struct`, `op_some` and `op_closure` with
       a captured upvalue, each result checked; (3) an async function that returns an array,
       a collection before `await`, then indexing the awaited array (Bug 16 end to end).
       (found: qa-review 2026-09-26, Bugs 15/16)
-- [ ] Measure Bug 45's `env_get` return type at HEAD; update its entry. (Bug 49 moved to
+- [ ] KL-USSW Measure Bug 45's `env_get` return type at HEAD; update its entry. (Bug 49 moved to
       the v0.6.0 cut set in Next Up, 2026-10-17.)
-- [ ] Run the Bug 7/9/10/11/12 repros from their entries; close or open each.
+- [ ] KL-KFCQ Run the Bug 7/9/10/11/12 repros from their entries; close or open each.
 
 ### Testing Strategy
 `./run-tests.sh` green with the two new suites included; each seeded trigger fails on
@@ -416,33 +415,33 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
   `main` keeps moving.
 
 ### Tasks
-- [x] Choose the cut set: which open Next Up lines must land before the tag. The test is
+- [x] KL-R78F Choose the cut set: which open Next Up lines must land before the tag. The test is
       whether a program the trial would plausibly write — native build, `-O2`, structs,
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
       group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
-- [ ] Land the cut set through the normal Next Up flow; the cut is the first `main`
+- [ ] KL-54DQ Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
       run is green.
-- [x] Make the version agree: `build.zig.zon` at 0.6.0, and `klar --version`, the REPL
+- [x] KL-RXK5 (done 2026-10-24) Make the version agree: `build.zig.zon` at 0.6.0, and `klar --version`, the REPL
       banner, the LLVM producer string and the LSP `serverInfo` all print it (departed:
       `src/version.zig` reads the version from `build.zig.zon` through `build_options`
-      instead of keeping its own copy) (completed 2026-10-24)
-- [ ] Write the v0.6.0 `CHANGELOG.md` entry from `v0.5.0..<cut>`. In the same commit,
+      instead of keeping its own copy)
+- [ ] KL-ZPPN Write the v0.6.0 `CHANGELOG.md` entry from `v0.5.0..<cut>`. In the same commit,
       delete the stray first line of `CHANGELOG.md` ("Now I have enough context. Let me
       compose the changelog.") and correct the v0.5.0 date (entry says 2026-01-28, tag is
       2026-03-16). The public v0.5.0 GitHub release body opens with the same stray line;
       fix it when publishing v0.6.0.
-- [ ] Known issues: list every open `BUG.md` entry a native-backend program can hit, one
+- [ ] KL-UPJK Known issues: list every open `BUG.md` entry a native-backend program can hit, one
       line each, in the release notes. Include Bug 132
       (`klar check` reports false use-after-move after an early return or a loop
       reassignment, and exits 1) even though native builds skip the ownership pass
       (Philip, 2026-10-23; docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md).
       Include Bug KL-GG8X (`klar run --vm` fails calls to `inout self` methods) though it
       is VM only (Philip, 2026-12-07; docs/decisions/2026-12-07-vm-inout-self-after-v0.6.0.md).
-- [ ] Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native
+- [ ] KL-H39R Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native
       `-O2`, and record each result with the machine, OS, Zig and LLVM versions in
       `docs/benchmarks/v0.6.0.md`, so the trial's numbers have something to compare to.
       Proposed rules for that page (2026-10-22, not yet settled; why in
@@ -453,7 +452,7 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       a one-line reason when it is known; (c) the page opens with the test evidence
       (self-host fixed point, suite counts) before any speed figure; (d) it links the
       release's Known issues list.
-- [ ] Other-language comparison (Philip, 2026-10-22; `docs/decisions/2026-10-22-compare-to-c-rust-and-ai-eval.md`):
+- [ ] KL-9R9J Other-language comparison (Philip, 2026-10-22; `docs/decisions/2026-10-22-compare-to-c-rust-and-ai-eval.md`):
       write a C, Rust, Go, C#, Swift and Python version of each runtime benchmark under
       `benchmarks/` (`fib`, `sort`/`quicksort`, `matrix`, `string`/`string_processing`,
       `rc_stress`), each doing the same work on the same input and checked by the same
@@ -467,10 +466,10 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       beside Klar native `-O2` in `docs/benchmarks/v0.6.0.md` under rules (a)–(d) above.
       Comparison programs are idiomatic, not tuned to lose: no deliberate extra
       allocation, no debug builds.
-- [ ] Release binaries: build `klar` for macOS arm64 and Linux x86_64 against LLVM 21 and
+- [ ] KL-5U5J Release binaries: build `klar` for macOS arm64 and Linux x86_64 against LLVM 21 and
       check each runs `klar build` on a hello-world on a machine without the dev toolchain;
       write `docs/` install steps for the binary and for building from source.
-- [ ] Tag `v0.6.0` at the cut, branch `release/0.6` from it, and publish the GitHub
+- [ ] KL-AHUG Tag `v0.6.0` at the cut, branch `release/0.6` from it, and publish the GitHub
       release with the notes and binaries (Philip's action: the repo is public).
 
 ### Testing Strategy
@@ -510,7 +509,7 @@ application-language peers; C and Rust the performant ones. Decision record:
   spread across repeats.
 
 ### Tasks
-- [ ] Write `docs/design/ai-eval.md`. Speed for the AI: wall time, tokens (cost), and
+- [ ] KL-Z7JH Write `docs/design/ai-eval.md`. Speed for the AI: wall time, tokens (cost), and
       build-or-run attempts until the hidden tests pass, plus whether it finished within
       the turn limit. Code quality: hidden-test pass rate; crashes and memory errors (C
       under AddressSanitizer and UndefinedBehaviorSanitizer, Rust `unsafe` blocks counted);
@@ -540,12 +539,12 @@ application-language peers; C and Rust the performant ones. Decision record:
       While writing the method, check whether Klar has a debug-only construct that can
       erase a side effect in release builds (Bun lost one inside `debug_assert!`); if it
       does, that is a `BUG.md` entry, not part of this task.
-- [ ] Write the task set and its hidden tests; check each test set against a hand-written
+- [ ] KL-ZH6C Write the task set and its hidden tests; check each test set against a hand-written
       reference solution in at least one language before any agent sees the task.
-- [ ] Build `benchmarks/ai-eval/run.sh` and run one task × every language × one repeat
+- [ ] KL-ZMTZ Build `benchmarks/ai-eval/run.sh` and run one task × every language × one repeat
       as a dry run; read every transcript by hand.
-- [ ] Run the full set at the repeat count the method names, within the cost cap.
-- [ ] Write `docs/benchmarks/ai-eval-<date>.md`, including the tasks where Klar did worse
+- [ ] KL-CH3T Run the full set at the repeat count the method names, within the cost cap.
+- [ ] KL-WYNT Write `docs/benchmarks/ai-eval-<date>.md`, including the tasks where Klar did worse
       and why, and file every Klar defect or confusing error message the runs hit to
       `BUG.md`.
 
@@ -568,8 +567,8 @@ shows every number in the method, including the ones where Klar loses.
 - No open `DEBT.md` entry.
 
 ### Tasks
-- [ ] Fix every `BUG.md` entry marked Deferred.
-- [ ] Pay every open `DEBT.md` entry.
+- [ ] KL-H5PC Fix every `BUG.md` entry marked Deferred.
+- [ ] KL-3FF7 Pay every open `DEBT.md` entry.
 
 ### Testing Strategy
 Each fix follows `bug-format.md`'s two commits and each payment its entry's `Payment:`;
