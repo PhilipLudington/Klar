@@ -1,0 +1,15 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 151: ? on an optional returns None, which a Result function cannot.
+
+fn get() -> ?i32 {
+    return None
+}
+fn f() -> Result#[i32, string] {
+    let v: i32 = get()?
+    return Ok(v)
+}
+fn main() -> i32 {
+    let x: Result#[i32, string] = f()
+    println("{x.is_err()}")
+    return 0
+}

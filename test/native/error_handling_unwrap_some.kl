@@ -1,0 +1,11 @@
+// docs/language/error-handling.md lines 36-37: ! on Some gives the value.
+// Expected exit code: 0
+
+fn main() -> i32 {
+    let opt: ?i32 = Some(42)
+    let value: i32 = opt!
+    if value != 42 {
+        return 1
+    }
+    return 0
+}

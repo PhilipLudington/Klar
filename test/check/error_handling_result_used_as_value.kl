@@ -1,0 +1,9 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 71: a Result#[T, E] is not a T.
+
+fn main() -> i32 {
+    let r: Result#[i32, string] = Ok(1)
+    let v: i32 = r
+    println("{v}")
+    return 0
+}

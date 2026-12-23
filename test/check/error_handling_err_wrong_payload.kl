@@ -1,0 +1,8 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 71: Err holds the Result's E.
+
+fn main() -> i32 {
+    let r: Result#[i32, string] = Err(5)
+    println("{r.is_err()}")
+    return 0
+}
