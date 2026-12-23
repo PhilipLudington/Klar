@@ -1,0 +1,82 @@
+// docs/language/control-flow.md, "if": the branch that runs, and a value assigned in each branch.
+// Expected exit code: 0
+
+fn classify(n: i32) -> string {
+    if n < 0 {
+        return "negative"
+    } else if n == 0 {
+        return "zero"
+    } else {
+        return "positive"
+    }
+}
+
+fn describe_sign(n: i32) -> string {
+    var result: string = ""
+    if n > 0 {
+        result = "positive"
+    } else {
+        result = "not positive"
+    }
+    return result
+}
+
+fn main() -> i32 {
+    // Test 1: a true condition runs the body, a false one skips it
+    var ran: i32 = 0
+    if true {
+        ran = ran + 1
+    }
+    if false {
+        ran = ran + 10
+    }
+    if ran != 1 {
+        return 1
+    }
+
+    // Test 2: the else branch runs only when the condition is false
+    var branch: i32 = 0
+    if false {
+        branch = 1
+    } else {
+        branch = 2
+    }
+    if branch != 2 {
+        return 2
+    }
+
+    // Test 3: else-if chain
+    if classify(-5) != "negative" {
+        return 3
+    }
+    if classify(0) != "zero" {
+        return 4
+    }
+    if classify(5) != "positive" {
+        return 5
+    }
+
+    // Test 4: only the first true case of a chain runs
+    var cases: i32 = 0
+    if true {
+        cases = cases + 1
+    } else if true {
+        cases = cases + 10
+    } else {
+        cases = cases + 100
+    }
+    if cases != 1 {
+        return 6
+    }
+
+    // Test 5: if is a statement, so each branch assigns the result
+    if describe_sign(3) != "positive" {
+        return 7
+    }
+    if describe_sign(-3) != "not positive" {
+        return 8
+    }
+
+    println("control_flow_if ok")
+    return 0
+}

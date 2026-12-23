@@ -1,0 +1,8 @@
+// Expected: check-error expected expression
+// docs/language/control-flow.md: `if` is a statement, not an expression.
+
+fn main() -> i32 {
+    let n: i32 = 1
+    let r: i32 = if n > 0 { 1 } else { 2 }
+    return r
+}

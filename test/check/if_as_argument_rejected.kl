@@ -1,0 +1,7 @@
+// Expected: check-error expected expression
+// docs/language/control-flow.md: `if` is a statement, not an expression.
+
+fn main() -> i32 {
+    println(if true { "a" } else { "b" })
+    return 0
+}
