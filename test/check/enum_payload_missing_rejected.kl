@@ -1,0 +1,15 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:50: a variant that carries data cannot be created without it.
+
+enum Message {
+    Text(string),
+    Number(i32),
+    Position(i32, i32),
+    Empty,
+}
+
+fn main() -> i32 {
+    let m: Message = Message::Number
+    println("ran")
+    return 0
+}
