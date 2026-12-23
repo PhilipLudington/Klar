@@ -1,0 +1,20 @@
+// Expected: check-error trait_not_implemented
+// docs/language/enums.md:176: implementing a trait on an enum needs every required method.
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+trait Describable {
+    fn describe(self: Self) -> string
+}
+
+impl Color: Describable {
+}
+
+fn main() -> i32 {
+    println("ran")
+    return 0
+}

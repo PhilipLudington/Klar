@@ -1,0 +1,15 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:50: a payload must have the type its variant declares.
+
+enum Message {
+    Text(string),
+    Number(i32),
+    Position(i32, i32),
+    Empty,
+}
+
+fn main() -> i32 {
+    let m: Message = Message::Number("hello")
+    println("ran")
+    return 0
+}

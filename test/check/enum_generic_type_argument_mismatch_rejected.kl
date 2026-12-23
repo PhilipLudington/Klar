@@ -1,0 +1,13 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:95: `MyOption#[string]` is not `MyOption#[i32]`.
+
+enum MyOption#[T] {
+    MySome(T),
+    MyNone,
+}
+
+fn main() -> i32 {
+    let s: MyOption#[i32] = MyOption#[string]::MySome("x")
+    println("ran")
+    return 0
+}

@@ -1,0 +1,17 @@
+// Expected: check-error undefined_variant
+// docs/language/enums.md:3: a pattern cannot name a variant outside the enum's fixed set.
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+fn main() -> i32 {
+    let c: Color = Color::Red
+    match c {
+        Color.Purple => { println("purple") }
+        _ => { println("other") }
+    }
+    return 0
+}

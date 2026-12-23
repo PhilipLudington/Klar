@@ -1,0 +1,18 @@
+// Expected: check-error undefined_field
+// docs/language/enums.md:19: variants are created with `::`, so `Color.Green` is refused.
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+fn main() -> i32 {
+    let g: Color = Color.Green
+    match g {
+        Color.Red => { println("red") }
+        Color.Green => { println("green") }
+        Color.Blue => { println("blue") }
+    }
+    return 0
+}
