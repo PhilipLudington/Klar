@@ -1,0 +1,66 @@
+// docs/language/control-flow.md, "match": integer patterns and the `_` wildcard.
+// Expected exit code: 0
+
+struct Point { x: i32 }
+
+fn describe(n: i32) -> string {
+    var result: string = ""
+    match n {
+        0 => { result = "zero" }
+        1 => { result = "one" }
+        2 => { result = "two" }
+        _ => { result = "many" }
+    }
+    return result
+}
+
+fn main() -> i32 {
+    // Test 1: each integer takes its own arm, anything else takes `_`
+    if describe(0) != "zero" {
+        return 1
+    }
+    if describe(1) != "one" {
+        return 2
+    }
+    if describe(2) != "two" {
+        return 3
+    }
+    if describe(3) != "many" {
+        return 4
+    }
+    if describe(-1) != "many" {
+        return 5
+    }
+
+    // Test 2: `_` matches a value of any type
+    var matched: i32 = 0
+    let s: string = "hi"
+    match s {
+        "yo" => { return 6 }
+        _ => { matched = matched + 1 }
+    }
+    let b: bool = true
+    match b {
+        false => { return 7 }
+        _ => { matched = matched + 1 }
+    }
+    let f: f64 = 1.5
+    match f {
+        2.5 => { return 8 }
+        _ => { matched = matched + 1 }
+    }
+    let p: Point = Point { x: 1 }
+    match p {
+        _ => { matched = matched + 1 }
+    }
+    let t: (i32, i32) = (1, 2)
+    match t {
+        _ => { matched = matched + 1 }
+    }
+    if matched != 5 {
+        return 9
+    }
+
+    println("control_flow_match ok")
+    return 0
+}
