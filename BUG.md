@@ -314,7 +314,13 @@ and misleading documentation. Either way one of the two is wrong.
 **Expected:** Exactly one of the two type-checks, and it is the same one as without the
 import.
 
-**Actual:** To be measured.
+**Actual:** (2026-12-24, `015a6b5`) neither: any `import stdlib.string.*` stops with a
+parse error in `stdlib/string.kl` itself (`50:40: expected expression`, and `type
+annotation required for for-loop iterator` at 111 and 124).
+
+**Decided 2026-12-23:** `parse_int` stays `?i64`; `stdlib/string.kl` and the docs change to
+match (docs/decisions/2026-12-23-parse-int-stays-optional.md). The docs that show a
+`Result`: docs/language/error-handling.md:191, docs/types/result.md:79, :95, :136.
 
 **Found by:** `/qa-review` calibration run over `20a5a3e` (Fixture 4), 2026-09-03 — Opus
 shard-C generalist, PRE-EXISTING `[correctness]`; declarations verified at HEAD, behaviour
@@ -896,7 +902,8 @@ for expressions.
 
 **Expected:** Compiles.
 
-**Actual:** "pattern type mismatch" on `0`.
+**Actual:** "pattern type mismatch" on `0`. Confirmed for `u8` and `i64` (2026-12-24,
+`015a6b5`; docs/language/control-flow.md:76 has no such limit).
 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — checker territory, HIGH
 `[correctness]`; verified by reading at both commits. Fix: pass `expected_type` as the hint.
@@ -906,21 +913,23 @@ for expressions.
 ## [ ] Bug 33: Checker — no match-exhaustiveness check exists; the `exhaustiveness` error kind is declared and never raised
 
 **Status:** Open
-**Deferred:** after v0.6.0 — a missed arm fails with a runtime `PatternMatchFailed`, not a
-crash, and whether the check is planned is still open; re-triaged out of Next Up 2026-10-24
+**Deferred:** after v0.6.0 — a missing check error; the program stops at runtime instead;
+re-triaged out of Next Up 2026-10-24
 
 **Description:** `checker.zig:89` (HEAD; `:88` at `e7b54e7`) declares an `exhaustiveness`
 error kind; no site raises it, and `checkMatchStmt` walks the arms without comparing them
 to the enum's variants. A three-variant enum matched with two arms and no `_` compiles
-and fails at runtime with `PatternMatchFailed`. If this is a planned feature rather than
-a regression, say so here and keep the entry as the tracking item.
+and fails at runtime with `PatternMatchFailed`. The check is wanted: Philip decided on
+2026-12-22 that a match missing a case is refused
+(docs/decisions/2026-12-22-match-must-cover-every-case.md).
 
 **Steps to reproduce:**
 1. `enum C { R, G, B }`; `match c { R => {…} G => {…} }`; run with `c = B`.
 
 **Expected:** Check-time "non-exhaustive match".
 
-**Actual:** Runtime `PatternMatchFailed`.
+**Actual:** Runtime `PatternMatchFailed` in the interpreter; native stops with exit 132 and
+no message (2026-12-24, `015a6b5`, Linux x86_64).
 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — checker territory, HIGH
 `[correctness]`; verified by reading at both commits. Fix: after the arm loop, diff the
@@ -1315,7 +1324,10 @@ line — reads a freed AST.
 
 **Expected:** `8`.
 
-**Actual:** Use-after-free of the function body (garbage or crash).
+**Actual:** Use-after-free of the function body (garbage or crash). Reproduced 2026-12-24
+(`015a6b5`, debug build, Linux x86_64): three functions defined on three lines, the last
+calling the second, then a call to the last, end the session with `General protection
+exception`.
 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-04 — driver territory,
 CRITICAL `[correctness]`; verified by reading at both commits. Fix: allocate declaration
@@ -1658,6 +1670,11 @@ correctly.
 
 **Actual:** `green` (first arm).
 
+**Update 2026-12-24 (`015a6b5`):** the steps above no longer reach the bug, because the VM
+now refuses enum literals (Bug KL-KG9M). An optional does: `let b: ?i32 = None`, matched
+with `Some(x)` first, prints the `Some` arm; when that arm uses `x`, the VM stops with
+`UndefinedVariable`. The interpreter is right for user enums only (Bug KL-KG8W).
+
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-05 — backends territory, CRITICAL
 `[correctness]`; verified by reading in the export and at HEAD `97ba34f`. Fix: compare the
 peeked value's variant tag/name with the constant and push the result; until then the VM
@@ -1684,6 +1701,10 @@ opcode and first operand, so the bytecode stream desynchronises after every `is`
 **Actual:** The instruction after `is` is skipped or misdecoded; behaviour depends on the
 following bytes (wrong result, `unreachable`, or a crash).
 
+**Update 2026-12-24 (`015a6b5`, Linux x86_64):** with `let x: i32 = 5 ⏎ let b: bool = x is
+i32 ⏎ println("{b}")`, the VM and the interpreter stop earlier with an undefined variable
+(`i32`), and the native program segfaults (exit 139), which this entry did not cover.
+
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-05 — backends territory, CRITICAL
 `[correctness]`; verified by reading in the export and at HEAD. Fix: emit the type-constant
 index as the u16 operand in the compiler (and implement the check in the VM), or declare the
@@ -1708,6 +1729,9 @@ offset, jumping past the end of the chunk.
 **Expected:** `small`.
 
 **Actual:** The jump target is `0xffff`; the VM runs off the chunk (crash or `unreachable`).
+
+**Update 2026-12-24 (`015a6b5`):** the steps cannot be run: `1 | 2` in a pattern is a parse
+error on every backend ("expected '=>' after pattern").
 
 **Found by:** `/qa-audit --calibrate klar-e7b54e7`, 2026-09-05 — backends territory, CRITICAL
 `[correctness]`; verified by reading in the export and at HEAD. Fix: collect the `end` jumps
@@ -3863,7 +3887,8 @@ fixed with Bug 118; the interpreter's could not be confirmed, since its `as_str(
 
 **Expected:** Prints `true` (and `false`).
 
-**Actual:** Prints `1` (and `0`) (macOS arm64, 2026-10-20 at `ac5f439`).
+**Actual:** Prints `1` (and `0`) (macOS arm64, 2026-10-20 at `ac5f439`). Interpolation does
+the same, and a `true` from `Result.is_err()` prints `255` (2026-12-24, `015a6b5`).
 
 **Found by:** fix/bug-118-string-to-string probes, 2026-10-20.
 
@@ -4618,6 +4643,10 @@ method takes `inout self`, so the VM cannot run them.
 
 **Actual:** (2026-10-23, fix/bug-130-deep-let) `Runtime error in main: TypeError`, exit 1.
 
+**Update 2026-12-24 (`015a6b5`):** wider than `inout self`: a by-value `fn code(self: S) ->
+i32` called on a struct fails the same way. `invokeMethod` (`src/vm.zig:1415`) has cases
+only for strings, arrays, optionals and integers.
+
 **Found by:** Builder on fix/bug-130-deep-let, 2026-10-23.
 
 ---
@@ -4678,3 +4707,817 @@ an `inout` reference to a `var`") both say this is an error.
 
 **Found by:** /qa-review on fix/bug-130-deep-let, 2026-10-23 — code-reviewer-a, probe
 scratchpad `b.kl`; reviewer's evidence, not re-read.
+
+---
+
+## [ ] Bug KL-56AA: Native `for` over an inclusive range ending at the largest `i32` never ends
+
+**Status:** Open
+
+**System:** native range loops — `emitForLoopRangeLiteral` (`src/codegen/emit.zig:3113`)
+
+**Description:** The loop tests `i <= end` and then adds 1 with wrapping. When `end` is
+2147483647 the counter wraps to -2147483648, the test stays true, and the loop never
+stops. (Cause from reading the function.)
+
+**Steps to reproduce:**
+1. `fn main() -> i32 { ⏎ for i: i32 in 2147483646..=2147483647 { println("{i}") } ⏎ return 0 }`
+   (add a counter and a `break` to stop it).
+2. `klar build` it and run the result.
+
+**Expected:** `2147483646`, `2147483647`, then the loop ends (docs/language/control-flow.md:143).
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) native goes on with `-2147483648`,
+`-2147483647`, …; the interpreter is right.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-5DAK: Native `for` treats every range as `i32`: other widths fail to build, and a large `u32` range is skipped
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — no crash: `i16`, `u8` and `i64` ranges fail to build, and only a
+`u32` range that crosses 2147483647 runs wrong.
+
+**System:** native range loops — `emitForLoopRangeLiteral` (`src/codegen/emit.zig:3113`)
+
+**Description:** docs/types/collections.md says ranges work with any numeric type. The
+checker accepts them, but the native loop counter is emitted as a signed `i32`. A range of
+another width does not build. A `u32` range builds, and its bounds are compared as signed.
+
+**Steps to reproduce:**
+1. `fn main() -> i32 { ⏎ let lo: i64 = 1 ⏎ let hi: i64 = 3 ⏎ for i: i64 in lo..hi { println("{i}") } ⏎ return 0 }`
+2. `klar check`, then `klar build`.
+3. In `main`: `let lo: u32 = 2147483646.as#[u32] ⏎ let hi: u32 = lo + 4.as#[u32] ⏎ for i: u32 in lo..hi { println("{i}") } ⏎ println("end")`,
+   then `klar build` it and run the result.
+
+**Expected:** `1`, `2`; the `u32` program prints four numbers, then `end`.
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) check passes; the first build stops with
+`Both operands to ICmp instruction are not of the same type! icmp slt i32 %for.cur, i64 %hi2`,
+and `u8` and `i16` ranges fail the same way. The `u32` program builds, prints only `end`
+and exits 0; a small `u32` range is right. The interpreter is right.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
+
+**Status:** Open
+
+**System:** native `Rc` and `Arc` allocation — `emitRcNew` (`src/codegen/emit.zig:12626`),
+`emitArcNew` (`:12754`)
+
+**Description:** A struct or enum bigger than 8 bytes is written past the end of the block
+`Rc.new` or `Arc.new` allocates. Both fall back to a size of 8 bytes for types they do not
+list, structs and enums among them. (Cause from reading.) The docs' own recursive `Expr`
+example (docs/language/enums.md:201) hits it.
+
+**Steps to reproduce:**
+1. `enum Expr { ⏎ Number(i32), ⏎ Add(Rc#[Expr], Rc#[Expr]), ⏎ }`, and in `main`
+   `let two: Rc#[Expr] = Rc.new(Expr::Number(2)) ⏎ println("created")`
+2. `klar build` it and run the result.
+3. The same with `struct S { a: i32, b: i32, c: i32 }` and, in `main`, two lines
+   `let r: Rc#[S] = Rc.new(S { a: 0, b: 1, c: 2 })` (the second named `q`) before the `println`.
+4. The same with `struct T { a: string, b: string, c: string }` and one `Arc.new`.
+
+**Expected:** `created`, each.
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) all three abort inside malloc, exit 134,
+nothing printed. An enum whose largest payload is one `i32` or one `Rc`, and a struct of
+two `i32`, do not crash.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101); the struct
+and `Arc` cases by the review of PR 102, 2026-12-24.
+
+---
+
+## [ ] Bug KL-AUEV: A generic enum's payload keeps type `T` inside a match arm, and printing it crashes natively
+
+**Status:** Open
+
+**System:** enum patterns — `checkVariantPattern` (`src/checker/patterns.zig`)
+
+**Description:** Matching a `MyOption#[i32]` binds the payload as `T` instead of `i32`. The
+checker then refuses to use it as an `i32`; where it lets the program through, native code
+handles the value as the wrong type and segfaults.
+
+**Steps to reproduce:**
+1. `enum MyOption#[T] { ⏎ MySome(T), ⏎ MyNone, ⏎ }`, and in `main`
+   `let o: MyOption#[i32] = MyOption#[i32]::MySome(42) ⏎ match o { ⏎ MyOption.MySome(value) => { println("{value}") } ⏎ MyOption.MyNone => { println("none") } ⏎ }`
+2. `klar build` it and run the result.
+3. Replace the first arm's body with `let n: i32 = value` and `klar check`.
+
+**Expected:** `42`; the second form passes check (docs/language/enums.md:113-119).
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) step 2 segfaults, exit 139 (the
+interpreter prints `42`); step 3 is refused: "expected i32, got T".
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
+
+**Status:** Open
+
+**System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
+
+**Description:** When the receiver is not a variable, the method body never runs and the
+call's value is 0, with no error. When the method returns a `string` or `String`, using
+that value segfaults. It happens for an enum literal, and for the result of a call
+returning an enum or a struct. A struct literal receiver works.
+
+**Steps to reproduce:**
+1. `enum C { R, G }`, `impl C { fn code(self: C) -> i32 { return 42 } }`,
+   `fn mk() -> C { return C::R }`, `main`: `println("{mk().code()}") ⏎ let c: C = mk() ⏎ println("{c.code()}")`
+2. `klar run` it. `C::R.code()`, and `mk()` returning a struct, behave as `mk().code()` does.
+3. `enum C { R, G }`, `impl C { fn name(self: C) -> string { return "red" } }`, `main`:
+   `let s: string = C::R.name() ⏎ println("{s}")`; `klar build` it and run the result.
+
+**Expected:** `42`, `42`; `red` (docs/language/enums.md:152 shows the method; no page limits the receiver).
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) `0`, `42`, exit 0. A chain
+`c.flip().flip()` returns the first variant for the same reason. Step 3 segfaults, exit 139.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101); the crash by
+the review of PR 102, 2026-12-24.
+
+---
+
+## [ ] Bug KL-CAZP: Native gives a wrong value or a build failure for an enum passed to a trait-bounded generic function
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a wrong value or a loud build failure, no crash, and not in
+the cut set Philip approved (2026-10-17).
+
+**System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
+
+**Description:** `fn get#[T: Describable](x: T) -> i32 { return x.code() }` called with an
+enum does not call the enum's method. The same shape with a struct works. May share its
+cause with Bug KL-AX5R; not confirmed.
+
+**Steps to reproduce:**
+1. `enum Color { Red, Green }`, `trait Describable { fn code(self: Self) -> i32 }`,
+   `impl Color: Describable { … }` returning 2 for `Green`, the `get` above, and in `main`
+   `let g: Color = Color::Green ⏎ let n: i32 = get(g) ⏎ println("{n}")`
+2. `klar run` it. Then repeat with a trait method that returns `string`.
+
+**Expected:** `2`; the string version prints its text (docs/language/enums.md:176).
+
+**Actual:** (2026-12-24, `015a6b5`) `0`, exit 0; the string version fails LLVM
+verification: "Call parameter type does not match function signature!".
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-D9NH: A map loop with one tuple variable passes `klar check` and fails native build
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a loud build failure, and `for (key, value) in map` works.
+
+**System:** native map loops — `emitForLoopMap` (`src/codegen/emit.zig:3984`)
+
+**Description:** The emitter handles only a two-name tuple pattern; one variable holding
+the whole tuple is `UnsupportedFeature`.
+
+**Steps to reproduce:**
+1. In `main`: `var map: Map#[i32, i32] = Map.new#[i32, i32]() ⏎ map.insert(1, 10) ⏎ var n: i32 = 0 ⏎ for entry: (i32, i32) in map { n = n + 1 } ⏎ println("{n}")`
+2. `klar check`, then `klar build`.
+
+**Expected:** `1` ("Maps iterate as key-value tuples", docs/language/control-flow.md:173).
+
+**Actual:** (2026-12-24, `015a6b5`) check passes; build prints
+`Codegen error: UnsupportedFeature`.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-FXZ6: A struct cannot name a type declared below it
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a valid program is refused with a clear error.
+
+**System:** declaration order — `checkStruct` (`src/checker/declarations.zig:212`)
+
+**Description:** A struct's field types are resolved when the struct itself is reached, so
+a struct or enum declared later in the file is unknown. Functions do not depend on order.
+Bug 24 is the same complaint about `impl` blocks.
+
+**Steps to reproduce:**
+1. `struct A { b: B }`, then below it `enum B { X }` (or `struct B { x: i32 }`), and a `main`.
+2. `klar check` it.
+
+**Expected:** passes; docs/language/error-handling.md:216-223 declares `User` above the
+`Address` it uses.
+
+**Actual:** (2026-12-24, `015a6b5`) `undefined type 'B'`.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-FZTG: `None` is refused as the value of some optional struct fields
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a valid program is refused with an error.
+
+**System:** struct literals — `checkStructLiteral` (`src/checker/expressions.zig`)
+
+**Description:** The field's value is checked without being told the field's type, so a
+bare `None` does not become the field's `?T`. (Cause from reading.) A `?i32` field in a
+plain `let` is accepted.
+
+**Steps to reproduce:**
+1. `struct U { email: ?string }`, `main`: `let u: U = U { email: None }`
+2. `struct U { email: ?i32 }`, `main`: `let u: ?U = Some(U { email: None })`
+3. `klar check` each.
+
+**Expected:** both pass (docs/language/error-handling.md:13).
+
+**Actual:** (2026-12-24, `015a6b5`) "field type mismatch" at `None`, both.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-JT4F: A pattern cannot take apart a payload of two or more values
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a valid program is refused with a clear parse error.
+
+**System:** enum patterns — variant pattern parsing (`src/parser.zig:2118`, `:2162`)
+
+**Description:** The parser reads one pattern after `Variant(` and then requires `)`, so
+`Position(x, y)`, the documented form, does not parse. Bug KL-XPHR (one name for the whole
+payload) must not be refused before this works, or such a payload could not be read.
+
+**Steps to reproduce:**
+1. `enum Message { ⏎ Position(i32, i32), ⏎ Empty, ⏎ }`, and in `main`
+   `match m { ⏎ Message.Position(x, y) => { println("({x}, {y})") } ⏎ Message.Empty => { println("empty") } ⏎ }`
+2. `klar check` it.
+
+**Expected:** passes and prints both values (docs/language/enums.md:83, :211, :214).
+
+**Actual:** (2026-12-24, `015a6b5`) `expected ')' after variant payload`.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-JWBH: A generic function cannot take a generic enum or struct
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a valid program is refused with an error.
+
+**System:** generic inference — `unifyTypes` (`src/checker/checker.zig:3104`)
+
+**Description:** `fn is_none#[T](opt: MyOption#[T])` called with a `MyOption#[i32]` is
+refused, and so is `fn f#[T](b: Box#[T])` with a `Box#[i32]`.
+
+**Steps to reproduce:**
+1. `struct Box#[T] { v: T }`, `fn f#[T](b: Box#[T]) -> i32 { return 1 }`, `main`:
+   `let b: Box#[i32] = Box#[i32] { v: 1 } ⏎ println("{f(b)}")`
+2. `klar check` it.
+
+**Expected:** passes (docs/language/enums.md:116 is the enum form).
+
+**Actual:** (2026-12-24, `015a6b5`) "argument type mismatch", for both forms.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-KFGV: `Rc` has no `.get()`, though the docs say it does
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a documented method is missing; the error is clear.
+
+**System:** smart pointer methods — `src/checker/method_calls.zig`
+
+**Description:** docs/types/smart-pointers.md:17 and docs/language/enums.md:212 read an
+`Rc`'s value with `.get()`. The checker does not know the method for any `Rc#[T]`.
+
+**Steps to reproduce:**
+1. In `main`: `let rc: Rc#[i32] = Rc.new(42) ⏎ let v: i32 = rc.get() ⏎ println("{v}")`
+2. `klar check` it.
+
+**Expected:** passes and prints `42`.
+
+**Actual:** (2026-12-24, `015a6b5`) `method 'get' not found`.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-KG8W: The interpreter and REPL never match `Some`, `None`, `Ok` or `Err`
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a clear runtime error rather than a wrong result, and only
+off the native backend.
+
+**System:** interpreter pattern matching — `matchVariantPattern` (`src/interpreter.zig`)
+
+**Description:** The function returns false unless the value is a user enum, so every
+`match` on an optional or a `Result` falls through every arm. All three backends must do
+what the docs say (docs/decisions/2026-12-22-docs-bind-every-backend.md).
+
+**Steps to reproduce:**
+1. In `main`: `let a: ?i32 = Some(1) ⏎ match a { ⏎ Some(v) => { println("some {v}") } ⏎ None => { println("none") } ⏎ }`
+2. `klar run --interpret` it. Repeat with `Ok`/`Err` on a `Result#[i32, string]`.
+
+**Expected:** `some 1` (docs/language/control-flow.md:107, error-handling.md:61, enums.md:128).
+
+**Actual:** (2026-12-24, `015a6b5`) `Runtime error in main: PatternMatchFailed`, exit 1;
+the REPL gives the same error (2026-12-22). Native is right; the VM is Bug 60.
+
+**Found by:** docs conformance pilot (KL-FU6U), all three pages, 2026-12-22 (PRs 99, 100, 101).
+
+---
+
+## [ ] Bug KL-KG9M: The VM refuses every program that makes an enum value
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a clear refusal rather than a wrong result, and only off the
+native backend.
+
+**System:** VM enums — enum literals in `src/compiler.zig:734`
+
+**Description:** The bytecode compiler stops at any enum literal with "enum literals not
+yet supported in bytecode VM". docs/getting-started/installation.md:90 says all features
+but `klar build` work in VM-only mode, and the docs bind all three backends
+(docs/decisions/2026-12-22-docs-bind-every-backend.md). Once this is lifted, Bug 60
+(the first arm always wins) becomes reachable for user enums, so the two belong together.
+
+**Steps to reproduce:**
+1. `enum Color { Red, Green }`, `main`: `let c: Color = Color::Green ⏎ match c { ⏎ Color.Red => { println("red") } ⏎ Color.Green => { println("green") } ⏎ }`
+2. `klar run --vm` it.
+
+**Expected:** `green`.
+
+**Actual:** (2026-12-24, `015a6b5`) `Compilation error: CompilationFailed`, exit 1.
+
+**Found by:** docs conformance pilot (KL-FU6U), all three pages, 2026-12-22 (PRs 99, 100, 101).
+
+---
+
+## [ ] Bug KL-N2YF: The VM fails every `for` loop over a range or an array
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — the VM stops with a runtime error rather than computing a
+wrong value, and native runs these programs.
+
+**System:** VM loops — `compileForLoop` (`src/compiler.zig:552`), `.op_get_iter` /
+`.op_iter_next` (`src/vm.zig:1016`, `:1034`)
+
+**Description:** `op_iter_next` expects the iterator on top of the stack, but the loop
+variable or the array is there instead. (Cause from reading.) `break`, `continue` and
+nested loops fail with it.
+
+**Steps to reproduce:**
+1. In `main`: `for i: i32 in 0..5 { println("{i}") }`
+2. In `main`: `let a: [i32; 3] = [10, 20, 30] ⏎ for n: i32 in a { println("{n}") }`
+3. `klar run --vm` each.
+
+**Expected:** `0` to `4`; `10`, `20`, `30` (docs/language/control-flow.md:138, :149).
+
+**Actual:** (2026-12-24, `015a6b5`) the range prints `0`, then `Runtime error in main:
+TypeError`; the array prints nothing and fails the same way.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-NRPG: `List`, `Map` and `Set` are undefined names on the VM, the interpreter and the REPL
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a clear runtime error rather than a wrong result, and only
+off the native backend.
+
+**System:** collection statics off-native — `VM` global lookup (`src/vm.zig`) and the
+interpreter's identifier resolution (`src/interpreter.zig`)
+
+**Description:** `List.new`, `Map.new` and `Set.new` type-check and run natively, but the
+other backends do not know the names. Bug 123 is the same symptom for `String.from`.
+
+**Steps to reproduce:**
+1. In `main`: `var list: List#[i32] = List.new#[i32]() ⏎ list.push(1) ⏎ for x: i32 in list { println("{x}") }`
+2. `klar run --vm`, then `--interpret`. Repeat with `Map` and `Set`.
+
+**Expected:** `1` (docs/language/control-flow.md:158, :173, :185).
+
+**Actual:** (2026-12-24, `015a6b5`) `Runtime error in main: UndefinedVariable` on the VM;
+`Undefined variable: 'List'` in the interpreter; the REPL gives `UndefinedVariable`
+(2026-12-22).
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-PBUV: A statement on the line after `break` still runs on the VM, the interpreter and the REPL
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — wrong only off the native backend, and only for code that can
+never run.
+
+**System:** statement boundaries — `parseBreakStmt` (`src/parser.zig:1923`)
+
+**Description:** The parser takes the next line as the value of the `break`, so it runs
+before the loop stops. Bugs 110 and KL-ZQ2K are other cases of a line joined to the one
+before it.
+
+**Steps to reproduce:**
+1. In `main`: `var n: i32 = 0 ⏎ while n < 3 { ⏎ n = n + 1 ⏎ break ⏎ n = 100 ⏎ } ⏎ println("{n}")`
+2. `klar run` it, then `--vm`, then `--interpret`.
+
+**Expected:** `1` (docs/language/control-flow.md:205).
+
+**Actual:** (2026-12-24, `015a6b5`) native `1`; `--vm` and `--interpret` `100`; the REPL
+`100` (2026-12-22).
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-PKNP: The interpreter and REPL fail enum methods, and trait methods on any type
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a clear runtime error rather than a wrong result, and only
+off the native backend.
+
+**System:** interpreter method calls — `evalMethodCall` (`src/interpreter.zig:1154`),
+`execImpl` (`src/interpreter.zig:2234`)
+
+**Description:** The method lookup runs only for struct values, so an enum's own methods
+are not found. `execImpl` also skips every `impl Type: Trait` block (its comment says
+TODO), so a trait method fails on a struct too.
+
+**Steps to reproduce:**
+1. `struct S { n: i32 }`, `trait D { fn code(self: Self) -> i32 }`,
+   `impl S: D { fn code(self: S) -> i32 { return self.n } }`, `main`: `let s: S = S { n: 7 } ⏎ println("{s.code()}")`
+2. `enum C { R, G }`, `impl C { fn code(self: C) -> i32 { return 42 } }`, `main`: `let c: C = C::R ⏎ println("{c.code()}")`
+3. `klar run --interpret` each.
+
+**Expected:** `7`; `42` (docs/language/enums.md:152, :176).
+
+**Actual:** (2026-12-24, `015a6b5`) `Runtime error in main: InvalidOperation`, both.
+Native is right.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-PZJE: A bare `None` is not an empty optional on the VM and the interpreter
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — wrong only off the native backend.
+
+**System:** optional values off-native — the `None` builtin (`src/interpreter.zig:373`,
+`src/vm_builtins.zig:60`)
+
+**Description:** `None` is registered as a builtin function, so writing it without `()`
+stores the function itself. `??` then sees a value and does not use the default.
+
+**Steps to reproduce:**
+1. In `main`: `let opt: ?i32 = None ⏎ let value: i32 = opt ?? 7 ⏎ println("{value}")`
+2. `klar run --vm`, then `--interpret`.
+
+**Expected:** `7` (docs/language/error-handling.md:50).
+
+**Actual:** (2026-12-24, `015a6b5`) `<object>` on the VM and `<builtin None>` in the
+interpreter, exit 0. `None()` gives `7` on both.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-R76K: On the VM, `Some(x) ?? default` stays wrapped
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — wrong only off the native backend.
+
+**System:** VM optionals — `.op_null_coalesce` (`src/vm.zig:853`)
+
+**Description:** When the left side is not empty, the instruction pushes the optional back
+instead of the value inside it. `.op_unwrap_or`, next to it, unwraps correctly.
+
+**Steps to reproduce:**
+1. In `main`: `let o: ?i32 = Some(42) ⏎ let v: i32 = o ?? 7 ⏎ println("{v}")`
+2. In `main`: `let o: ?string = Some("hi") ⏎ println(o ?? "dflt")`
+3. `klar run --vm` each.
+
+**Expected:** `42`; `hi` (docs/language/error-handling.md:53).
+
+**Actual:** (2026-12-24, `015a6b5`, debug build) `<object>`, exit 0; `Some(...)` and then
+`panic: Invalid free`, exit 134.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-SVHU: The interpreter does not turn a `?T` function's result into an optional
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — wrong only off the native backend.
+
+**System:** interpreter returns — `callFunction` (`src/interpreter.zig`)
+
+**Description:** The docs say a plain value returned from a `?T` function is wrapped, and
+reaching the end returns `None`. The interpreter does neither: the caller gets the plain
+value, or `void`.
+
+**Steps to reproduce:**
+1. `fn find(id: i32) -> ?i32 { ⏎ if id == 1 { ⏎ return 100 ⏎ } ⏎ }`, `main`:
+   `let b: i32 = find(2) ?? -1 ⏎ println("{b}") ⏎ let c: ?i32 = find(1) ⏎ println("{c!}")`
+2. `klar run --interpret` it.
+
+**Expected:** `-1`, `100` (docs/language/error-handling.md:18-25).
+
+**Actual:** (2026-12-24, `015a6b5`) the first form prints `void`; `!` on the second stops
+with `TypeError`. Each was run as its own program. Native is right.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-TF5C: On the VM, `!`, `?`, `is_ok()` and `is_err()` fail on a `Result`
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — the VM stops with a runtime error rather than computing a
+wrong value, and native runs these programs.
+
+**System:** VM results — `.op_unwrap` (`src/vm.zig:825`), `invokeMethod` (`src/vm.zig:1415`)
+
+**Description:** `op_unwrap` accepts only an optional, and `invokeMethod` has no case for a
+`Result`, so every operation on one is a `TypeError`.
+
+**Steps to reproduce:**
+1. In `main`: `let r: Result#[i32, string] = Ok(42) ⏎ println("{r!}")`
+2. In `main`: `let r: Result#[i32, string] = Ok(1) ⏎ if r.is_ok() { println("yes") } else { println("no") }`
+3. `klar run --vm` each.
+
+**Expected:** `42`; `yes` (docs/language/error-handling.md:97, :124, :128, :147).
+
+**Actual:** (2026-12-24, `015a6b5`) `Runtime error in main: TypeError`, exit 1, for these,
+for `is_err()` and for `?` on an `Ok`.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-UT9Q: On the VM and the interpreter, `?` stops the program instead of returning the error
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a clear runtime error rather than a wrong result, and only
+off the native backend.
+
+**System:** error propagation off-native — the postfix operators in `src/compiler.zig:999`
+and `evalPostfix` (`src/interpreter.zig:957`)
+
+**Description:** Both backends treat `?` as `!`: on `Err` or `None` they stop with a
+runtime error where the function should return it to its caller.
+
+**Steps to reproduce:**
+1. `fn first(r: Result#[i32, string]) -> Result#[i32, string] { ⏎ let v: i32 = r? ⏎ return Ok(v + 1) ⏎ }`, `main`:
+   `let y: Result#[i32, string] = first(Err("bad")) ⏎ if y.is_err() { println("err") } else { println("ok") }`
+2. `klar run --interpret`, then `--vm`. Repeat with `?i32` and `None()`.
+
+**Expected:** `err` (docs/language/error-handling.md:147, :151).
+
+**Actual:** (2026-12-24, `015a6b5`) interpreter: `NullUnwrap`, both forms; VM: `TypeError`
+for the `Result`, `NullUnwrap` for the optional; exit 1. Native is right.
+
+**Found by:** docs conformance pilot (KL-FU6U), error-handling.md, 2026-12-22 (PR 100).
+
+---
+
+## [ ] Bug KL-VX54: In the REPL, a string assigned to an existing variable prints as garbage
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a wrong display in the REPL, no crash seen.
+
+**System:** REPL line memory — `Repl.parseInput` (`src/repl.zig`)
+
+**Description:** `println` shows unreadable bytes for a string assigned on an earlier line.
+Bug 48 (the REPL reuses a line's memory while earlier values still point into it) may be
+the cause; not confirmed.
+
+**Steps to reproduce:**
+1. `klar repl`, one line each: `var result: string = ""`, `result = "positive"`, `println(result)`
+
+**Expected:** `positive`.
+
+**Actual:** (2026-12-24, `015a6b5`, debug build) eight unreadable bytes.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
+
+---
+
+## [ ] Bug KL-W8AW: A match pattern accepts `.` as well as `::`
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a missing check error, not a wrong program at runtime.
+
+**System:** enum patterns — variant pattern parsing (`src/parser.zig:2118`, `:2162`)
+
+**Description:** `Color.Red` and `Color::Red` both work in a pattern. Philip decided only
+the `::` form stays (docs/decisions/2026-12-23-patterns-use-double-colon.md). docs/language/enums.md:46
+says the opposite, so that line, the docs' examples and about 101 pattern lines in
+`stdlib/`, `examples/` and `test/` change with the fix. A bare `Red =>` is accepted too;
+the decision does not cover it.
+
+**Steps to reproduce:**
+1. `enum Color { Red, Green }`, `main`: `let c: Color = Color::Green ⏎ match c { ⏎ Color.Red => { println("red") } ⏎ Color.Green => { println("green") } ⏎ }`
+2. `klar check` it.
+
+**Expected:** an error that says to write `Color::Red`.
+
+**Actual:** (2026-12-24, `015a6b5`) passes.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-WDUT: `klar check` accepts a function that can end without returning its value
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
+
+**System:** return checking — `checkFunction` (`src/checker/declarations.zig:55`)
+
+**Description:** The `missing_return` error kind is declared (`src/checker/checker.zig:86`)
+and never raised. docs/language/functions.md says all return values must be explicit, and
+a `Result` function must return on every path
+(docs/decisions/2026-12-23-result-function-must-return.md). A `?T` function may still end
+without `return`: that is a documented `None`.
+
+**Steps to reproduce:**
+1. `fn f(n: i32) -> i32 { ⏎ if n == 1 { ⏎ return 5 ⏎ } ⏎ }`, `main`: `println("{f(2)}")`
+2. The same with `-> Result#[i32, string]` and `return Ok(5)`, matched on `Ok(v)` / `Err(e)`.
+3. `klar check`, then `klar run`.
+
+**Expected:** a check error naming the path with no `return`, both.
+
+**Actual:** (2026-12-24, `015a6b5`) check passes both. The first fails native build with an
+LLVM verification error (`ret void`), and prints `void` on the VM and interpreter. The
+second runs natively and returns whatever was in memory: `ok 32589` in one run.
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md and error-handling.md,
+2026-12-22 (PRs 99, 100).
+
+---
+
+## [ ] Bug KL-WRV9: A match pattern can name a different enum than the value's
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
+
+**System:** enum patterns — `checkVariantPattern` (`src/checker/patterns.zig`)
+
+**Description:** The checker ignores the enum name in a pattern. To be refused
+(docs/decisions/2026-12-23-pattern-enum-must-match.md).
+
+**Steps to reproduce:**
+1. `enum Color { Red, Green }`, `enum Fruit { Apple, Red }`, `main`: `let c: Color = Color::Red ⏎ match c { ⏎ Fruit.Red => { println("fruit red") } ⏎ _ => { println("other") } ⏎ }`
+2. `klar check` it, then `klar run`, then `--interpret`.
+
+**Expected:** a check error at `Fruit.Red`.
+
+**Actual:** (2026-12-24, `015a6b5`) check passes; native prints `other`, the interpreter
+`fruit red`.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-XDWD: An enum can declare the same variant name twice
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
+
+**System:** enum declarations — `checkEnum` (`src/checker/declarations.zig:347`)
+
+**Description:** The second variant can never be named. To be refused
+(docs/decisions/2026-12-23-no-repeated-variant-names.md).
+
+**Steps to reproduce:**
+1. `enum Color { ⏎ Red, ⏎ Red, ⏎ }` and a `main` using `Color::Red`.
+2. `klar check` it.
+
+**Expected:** a check error at the second `Red`.
+
+**Actual:** (2026-12-24, `015a6b5`) passes, and the program runs.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-XPHR: One name is accepted for a payload of two or more values
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
+
+**System:** enum patterns — `checkVariantPattern` (`src/checker/patterns.zig`)
+
+**Description:** A pattern needs one name or `_` for each value in the payload
+(docs/decisions/2026-12-23-one-name-per-payload-value.md). The checker accepts one name for
+all of them, and also `Position((x, y))`. The right form, `Position(x, y)`, does not parse
+yet (Bug KL-JT4F), so fix that first.
+
+**Steps to reproduce:**
+1. `enum Message { ⏎ Position(i32, i32), ⏎ Empty, ⏎ }`, `main`: `let m: Message = Message::Position(10, 20) ⏎ match m { ⏎ Message.Position(p) => { println("{p}") } ⏎ Message.Empty => { println("empty") } ⏎ }`
+2. `klar check` it, then `klar run`, then `--interpret`. Repeat with `Position((x, y))`.
+
+**Expected:** a check error at each pattern.
+
+**Actual:** (2026-12-24, `015a6b5`) check passes both. The first prints an empty line
+natively and `(10, 20)` in the interpreter; the second fails LLVM verification natively.
+
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-YT4V: A crash looks different on each backend, and natively often says nothing
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — the program does stop; only the message and exit code are wrong.
+
+**System:** runtime panics — `emitTrap` (`src/codegen/emit.zig:917`), and the VM and
+interpreter error exits in `src/main.zig`
+
+**Description:** Every backend should print what went wrong and exit with one fixed code
+used only for crashes (docs/decisions/2026-12-23-crash-message-and-exit-code.md). Native
+stops on a bare trap instead, and loses output printed before the crash when its output is
+not a terminal.
+
+**Steps to reproduce:**
+1. In `main`: `println("before") ⏎ let o: ?i32 = None ⏎ let v: i32 = o! ⏎ println("{v}")`
+2. The same with `panic("boom")`, with an array index out of bounds, and with `i32` overflow.
+3. `klar build` each and run it with output redirected to a file; then `--vm` and `--interpret`.
+
+**Expected:** `before`, a message, and the same exit code everywhere.
+
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) native: `!`, the index and the overflow
+print nothing, not even `before` for the `!` program, exit 132; `panic("boom")` prints
+`panic: boom` without `before`, exit 134. The VM and interpreter print `before` and
+`Runtime error in main: <kind>`, exit 1, except that the VM does not stop on the overflow
+(Bug 18).
+
+**Found by:** docs conformance pilot (KL-FU6U), control-flow.md and error-handling.md,
+2026-12-22 (PRs 99, 100); the `panic`, index and overflow cases added 2026-12-24.
+
+---
+
+## [ ] Bug KL-YTH3: A generic call on a variable, inside an interpolation or before `.to_string()`, fails native build
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a loud build failure, and putting the call in a `let` first works.
+
+**System:** generic instantiation — generic calls nested in another expression
+(`src/codegen/emit.zig`)
+
+**Description:** `println("{idn(x)}")` and `println(idn(x).to_string())` fail to build when
+`x` is a variable. `let v: i32 = idn(x)` followed by `println("{v}")` works, and so does
+passing a literal inside the interpolation.
+
+**Steps to reproduce:**
+1. `fn idn#[T](x: T) -> i32 { return 3 }`, `main`: `let x: i32 = 7 ⏎ println("{idn(x)}")`
+2. `klar check`, then `klar build`. A string or struct variable behaves the same.
+
+**Expected:** `3`.
+
+**Actual:** (2026-12-24, `015a6b5`) check passes; build prints
+`Codegen error (monomorphization): InvalidAST`.
+
+**Found by:** filing the docs conformance pilot's results, 2026-12-24.

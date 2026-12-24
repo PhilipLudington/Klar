@@ -43,7 +43,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       `/STACK` and MinGW `--stack`)
 - [x] KL-AHKJ (done 2026-10-23) Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23)
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
-- [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. (Philip, 2026-10-23; same record)
+- [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. Swept so far: control-flow.md, error-handling.md and enums.md under docs/language/ (tests in PRs 99, 100, 101; mismatches filed 2026-12-24). (Philip, 2026-10-23; same record)
 - [x] KL-EXUT Nightly CI red at cde6bdf (Linux x86_64 (gate)) — `float_compound_assign` fails to
       link: `undefined reference to 'fmod'`, since f64 `%` lowers to libm's `fmod` and the
       Linux link line has no `-lm` — https://github.com/PhilipLudington/Klar/actions/runs/39440684403
@@ -302,6 +302,18 @@ in user programs first, then checker/contract correctness, then tooling, then de
       instruction (`GC.collectIfRequested`), and `markValue` traces Future payloads. Stress-GC
       runs live in the unit tests (`src/vm_gc_test.zig`); the runner flag stays the Phase 0 task
       (departed: collect at safe points, not temp-root each caller). (qa-audit 2026-09-04)
+- [ ] KL-VSFN Bug KL-56AA — native `for` over an inclusive range ending at the largest `i32` wraps and
+      never ends (`emitForLoopRangeLiteral`, `src/codegen/emit.zig:3113`). (hang)
+      (docs conformance pilot, 2026-12-22)
+- [ ] KL-AACA Bug KL-5Z3F — `Rc.new` or `Arc.new` of a struct or enum over 8 bytes writes past its heap
+      block (`emitRcNew`, `emitArcNew`, `src/codegen/emit.zig:12626`, `:12754`); the docs'
+      `Expr` example aborts. (crash) (docs conformance pilot, 2026-12-22)
+- [ ] KL-PCCF Bug KL-AX5R — native skips a method called directly on an enum literal or a call result;
+      one returning a string then segfaults (`emitMethodCall`, `src/codegen/emit.zig:11029`).
+      (crash) (docs conformance pilot, 2026-12-22)
+- [ ] KL-9QDB Bug KL-AUEV — a generic enum's payload stays type `T` in a match arm, so printing it
+      segfaults natively (`checkVariantPattern`, `src/checker/patterns.zig`). (crash)
+      (docs conformance pilot, 2026-12-22)
 - [ ] KL-ZDA9 Bug 18 — VM carries no integer width: i128 arithmetic + no-op `.trunc#` (`src/vm.zig:1292`,
       `:1381`); carry the declared width in the value or opcode. (blocks Phase 0: the
       three-backend parity test, seeded with this trigger) (qa-audit 2026-09-04)
