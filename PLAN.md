@@ -305,9 +305,12 @@ in user programs first, then checker/contract correctness, then tooling, then de
 - [ ] KL-VSFN Bug KL-56AA — native `for` over an inclusive range ending at the largest `i32` wraps and
       never ends (`emitForLoopRangeLiteral`, `src/codegen/emit.zig:3113`). (hang)
       (docs conformance pilot, 2026-12-22)
-- [ ] KL-AACA Bug KL-5Z3F — `Rc.new` of an enum with a payload over 8 bytes writes past its heap block
-      (`emitRcNew`, `src/codegen/emit.zig:12626`); the docs' `Expr` example aborts. (crash)
-      (docs conformance pilot, 2026-12-22)
+- [ ] KL-AACA Bug KL-5Z3F — `Rc.new` or `Arc.new` of a struct or enum over 8 bytes writes past its heap
+      block (`emitRcNew`, `emitArcNew`, `src/codegen/emit.zig:12626`, `:12754`); the docs'
+      `Expr` example aborts. (crash) (docs conformance pilot, 2026-12-22)
+- [ ] KL-PCCF Bug KL-AX5R — native skips a method called directly on an enum literal or a call result;
+      one returning a string then segfaults (`emitMethodCall`, `src/codegen/emit.zig:11029`).
+      (crash) (docs conformance pilot, 2026-12-22)
 - [ ] KL-9QDB Bug KL-AUEV — a generic enum's payload stays type `T` in a match arm, so printing it
       segfaults natively (`checkVariantPattern`, `src/checker/patterns.zig`). (crash)
       (docs conformance pilot, 2026-12-22)

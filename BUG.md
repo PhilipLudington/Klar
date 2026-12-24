@@ -4734,54 +4734,64 @@ stops. (Cause from reading the function.)
 
 ---
 
-## [ ] Bug KL-5DAK: Native `for` over a range of any type but `i32` fails LLVM verification
+## [ ] Bug KL-5DAK: Native `for` treats every range as `i32`: other widths fail to build, and a large `u32` range is skipped
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a loud build failure, not a wrong program.
+**Deferred:** after v0.6.0 — no crash: `i16`, `u8` and `i64` ranges fail to build, and only a
+`u32` range that crosses 2147483647 runs wrong.
 
 **System:** native range loops — `emitForLoopRangeLiteral` (`src/codegen/emit.zig:3113`)
 
 **Description:** docs/types/collections.md says ranges work with any numeric type. The
-checker accepts a `u8` or `i64` range, but the native loop counter is emitted as `i32`.
+checker accepts them, but the native loop counter is emitted as a signed `i32`. A range of
+another width does not build. A `u32` range builds, and its bounds are compared as signed.
 
 **Steps to reproduce:**
 1. `fn main() -> i32 { ⏎ let lo: i64 = 1 ⏎ let hi: i64 = 3 ⏎ for i: i64 in lo..hi { println("{i}") } ⏎ return 0 }`
 2. `klar check`, then `klar build`.
+3. In `main`: `let lo: u32 = 2147483646.as#[u32] ⏎ let hi: u32 = lo + 4.as#[u32] ⏎ for i: u32 in lo..hi { println("{i}") } ⏎ println("end")`,
+   then `klar build` it and run the result.
 
-**Expected:** `1`, `2`.
+**Expected:** `1`, `2`; the `u32` program prints four numbers, then `end`.
 
-**Actual:** (2026-12-24, `015a6b5`) check passes; build stops with `Both operands to ICmp
-instruction are not of the same type! icmp slt i32 %for.cur, i64 %hi2`. A `u8` range fails
-the same way. The interpreter is right.
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) check passes; the first build stops with
+`Both operands to ICmp instruction are not of the same type! icmp slt i32 %for.cur, i64 %hi2`,
+and `u8` and `i16` ranges fail the same way. The `u32` program builds, prints only `end`
+and exits 0; a small `u32` range is right. The interpreter is right.
 
 **Found by:** docs conformance pilot (KL-FU6U), control-flow.md, 2026-12-22 (PR 99).
 
 ---
 
-## [ ] Bug KL-5Z3F: `Rc.new` of an enum with a large payload corrupts the heap
+## [ ] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
 
 **Status:** Open
 
-**System:** native `Rc` allocation — `emitRcNew` (`src/codegen/emit.zig:12626`)
+**System:** native `Rc` and `Arc` allocation — `emitRcNew` (`src/codegen/emit.zig:12626`),
+`emitArcNew` (`:12754`)
 
-**Description:** An enum whose largest payload is bigger than 8 bytes is written past the
-end of the block `Rc.new` allocates. `emitRcNew` falls back to a size of 8 bytes for types
-it does not list, enums among them. (Cause from reading.) The docs' own recursive
-`Expr` example (docs/language/enums.md:201) hits it.
+**Description:** A struct or enum bigger than 8 bytes is written past the end of the block
+`Rc.new` or `Arc.new` allocates. Both fall back to a size of 8 bytes for types they do not
+list, structs and enums among them. (Cause from reading.) The docs' own recursive `Expr`
+example (docs/language/enums.md:201) hits it.
 
 **Steps to reproduce:**
 1. `enum Expr { ⏎ Number(i32), ⏎ Add(Rc#[Expr], Rc#[Expr]), ⏎ }`, and in `main`
    `let two: Rc#[Expr] = Rc.new(Expr::Number(2)) ⏎ println("created")`
 2. `klar build` it and run the result.
+3. The same with `struct S { a: i32, b: i32, c: i32 }` and, in `main`, two lines
+   `let r: Rc#[S] = Rc.new(S { a: 0, b: 1, c: 2 })` (the second named `q`) before the `println`.
+4. The same with `struct T { a: string, b: string, c: string }` and one `Arc.new`.
 
-**Expected:** `created`.
+**Expected:** `created`, each.
 
-**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) aborts inside malloc (`sysmalloc`
-assertion), exit 134, nothing printed. An enum whose largest payload is one `i32` or one
-`Rc` does not crash.
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) all three abort inside malloc, exit 134,
+nothing printed. An enum whose largest payload is one `i32` or one `Rc`, and a struct of
+two `i32`, do not crash.
 
-**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101); the struct
+and `Arc` cases by the review of PR 102, 2026-12-24.
 
 ---
 
@@ -4810,30 +4820,31 @@ interpreter prints `42`); step 3 is refused: "expected i32, got T".
 
 ---
 
-## [ ] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result and gives 0
+## [ ] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — a wrong value with no crash, and not in the cut set Philip
-approved (2026-10-17).
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
 **Description:** When the receiver is not a variable, the method body never runs and the
-call's value is 0, with no error. It happens for an enum literal, and for the result of a
-call returning an enum or a struct. A struct literal receiver works.
+call's value is 0, with no error. When the method returns a `string` or `String`, using
+that value segfaults. It happens for an enum literal, and for the result of a call
+returning an enum or a struct. A struct literal receiver works.
 
 **Steps to reproduce:**
 1. `enum C { R, G }`, `impl C { fn code(self: C) -> i32 { return 42 } }`,
    `fn mk() -> C { return C::R }`, `main`: `println("{mk().code()}") ⏎ let c: C = mk() ⏎ println("{c.code()}")`
 2. `klar run` it. `C::R.code()`, and `mk()` returning a struct, behave as `mk().code()` does.
+3. `enum C { R, G }`, `impl C { fn name(self: C) -> string { return "red" } }`, `main`:
+   `let s: string = C::R.name() ⏎ println("{s}")`; `klar build` it and run the result.
 
-**Expected:** `42`, `42` (docs/language/enums.md:152 shows the method; no page limits the receiver).
+**Expected:** `42`, `42`; `red` (docs/language/enums.md:152 shows the method; no page limits the receiver).
 
-**Actual:** (2026-12-24, `015a6b5`) `0`, `42`, exit 0. A chain `c.flip().flip()` returns
-the first variant for the same reason.
+**Actual:** (2026-12-24, `015a6b5`, Linux x86_64) `0`, `42`, exit 0. A chain
+`c.flip().flip()` returns the first variant for the same reason. Step 3 segfaults, exit 139.
 
-**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+**Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101); the crash by
+the review of PR 102, 2026-12-24.
 
 ---
 
