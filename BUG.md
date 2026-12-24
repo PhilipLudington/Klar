@@ -5048,7 +5048,7 @@ native backend.
 
 **Description:** The bytecode compiler stops at any enum literal with "enum literals not
 yet supported in bytecode VM". docs/getting-started/installation.md:90 says all features
-work in VM-only mode, and the docs bind all three backends
+but `klar build` work in VM-only mode, and the docs bind all three backends
 (docs/decisions/2026-12-22-docs-bind-every-backend.md). Once this is lifted, Bug 60
 (the first arm always wins) becomes reachable for user enums, so the two belong together.
 

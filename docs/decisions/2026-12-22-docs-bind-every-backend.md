@@ -8,7 +8,8 @@
 The first three docs pages of the conformance sweep (PLAN.md KL-FU6U) found that much of
 what works natively fails on the bytecode VM (`klar run --vm`) or in the interpreter:
 `for` loops, enum values, `List`, matching on `Some`. The docs do not say that a feature
-needs the native backend, and the installation page says VM-only mode has every feature.
+needs the native backend, and the installation page says that without LLVM
+"All features work except `klar build`".
 
 ## What we weighed
 - **Native only.** The docs describe native, and get a note on what the other two lack.
