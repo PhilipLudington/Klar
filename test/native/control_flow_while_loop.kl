@@ -21,12 +21,11 @@ fn main() -> i32 {
         if i >= 10 {
             break
         }
+        i = i + 1
         if i % 2 == 0 {
-            i = i + 1
             continue
         }
         odd_sum = odd_sum + i
-        i = i + 1
     }
     if odd_sum != 25 {
         return 3
