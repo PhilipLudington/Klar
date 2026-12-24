@@ -1,5 +1,6 @@
 // Expected: check-error type_mismatch
-// docs/language/error-handling.md line 147: ? returns that error, so the error types must agree.
+// docs/language/error-handling.md line 147: ? returns that error, so the error types must agree
+// unless the function's error type has a From conversion, which these two do not.
 
 fn get() -> Result#[i32, i32] {
     return Err(5)

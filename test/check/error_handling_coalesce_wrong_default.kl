@@ -1,9 +1,10 @@
 // Expected: check-error type_mismatch
 // docs/language/error-handling.md line 46: the ?? default stands in for the value, so it has its type.
+// `v` is a string, so the ?? check is the only error here.
 
 fn main() -> i32 {
     let opt: ?i32 = None
-    let v: i32 = opt ?? "x"
+    let v: string = opt ?? "x"
     println("{v}")
     return 0
 }
