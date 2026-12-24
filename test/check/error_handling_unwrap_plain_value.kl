@@ -1,0 +1,9 @@
+// Expected: check-error invalid_operation
+// docs/language/error-handling.md lines 33, 93: ! unwraps an optional or a Result, nothing else.
+
+fn main() -> i32 {
+    let a: i32 = 5
+    let v: i32 = a!
+    println("{v}")
+    return 0
+}

@@ -1,0 +1,8 @@
+// docs/language/error-handling.md lines 99-101: ! on Err panics.
+// Expected: trap
+
+fn main() -> i32 {
+    let err: Result#[i32, string] = Err("oops")
+    let bad: i32 = err!
+    return 0
+}

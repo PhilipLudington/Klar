@@ -1,0 +1,15 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 147: ? on a Result returns an Err, which a ?T function cannot.
+
+fn get() -> Result#[i32, string] {
+    return Err("bad")
+}
+fn f() -> ?i32 {
+    let v: i32 = get()?
+    return Some(v)
+}
+fn main() -> i32 {
+    let x: ?i32 = f()
+    println("{x.is_none()}")
+    return 0
+}

@@ -1,0 +1,8 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 71: Ok holds the Result's T.
+
+fn main() -> i32 {
+    let r: Result#[i32, string] = Ok("text")
+    println("{r.is_ok()}")
+    return 0
+}
