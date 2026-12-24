@@ -197,6 +197,9 @@ get_expected() {
         loop_stack_temporaries) echo 0 ;;  # 200,000 loop iterations in constant stack (Bug 5)
         loop_stack_methods) echo 0 ;;  # array and string methods in a loop (Bug 5)
         cell_loop_identity) echo 0 ;;  # each Cell made in a loop keeps its own value
+        control_flow_if) echo 0 ;;  # if/else chains take the right branch (KL-FU6U)
+        control_flow_match) echo 0 ;;  # integer patterns and the _ wildcard (KL-FU6U)
+        control_flow_while_loop) echo 0 ;;  # while, loop, break and continue (KL-FU6U)
         *) echo -1 ;;  # -1 means accept any result
     esac
 }
