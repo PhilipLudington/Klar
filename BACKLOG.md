@@ -6,5 +6,7 @@
   Philip, for after v0.6.0 and the backend catch-up (PLAN.md KL-4N7D). (2026-12-29)
 - KL-GFQ8 Have agents check Klar as they write it: teach `docs/AI-GUIDE.md` the loop (write a little, `klar check --partial`, fix, `klar test`), measure whether `klar check` is fast enough to run after every edit, and give its errors a JSON form. The AI-use comparison (PLAN.md KL-Z7JH) could test whether it helps.
   Philip's idea, from scratchpad mail `check-as-you-write`; source: Igor Kudryk's video on the Blood language. (2026-12-29)
+- KL-M6PZ Build the docs into the compiler: `klar guide` prints a short table of contents and `klar guide <topic>` one topic as plain text, so an agent with only the binary reads docs that match its version. `klar init` could write an `AGENTS.md` pointing at it. Start from `docs/AI-GUIDE.md`.
+  Philip's idea, from scratchpad mail `compiler-built-in-docs`; source: Igor Kudryk's video on the Blood language. (2026-12-29)
 - KL-4YF9 A standard-library generational handle (slot index plus generation counter, so a reused slot is caught) whose lookup returns `?T`: the type system then forces the "entity may be gone" check.
   From Misc mail `generational-handle-backlog`; source: Jonathan Blow, "Why Games Use Entity IDs, Not Pointers". (2026-12-04)
