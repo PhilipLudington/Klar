@@ -24,7 +24,7 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
-- [ ] KL-98BX Debt 12 — `BUG.md` is over the 2000-line navigation ceiling: move its closed
+- [x] KL-98BX (done 2026-12-29) Debt 12 — `BUG.md` is over the 2000-line navigation ceiling: move its closed
       (`## [x]`) entries, about 2000 of its 5600 lines, word for word to `docs/BUG-FIXED.md`
       (rule: bug-format.md § Formatting Rules), not the path the entry names, and name the
       archive at the top of `BUG.md`. (due debt; Philip, 2026-12-29: "do the BUG.md clean up
@@ -32,9 +32,15 @@ in user programs first, then checker/contract correctness, then tooling, then de
       No script changes `BUG.md`: a shell command may write the archive from
       `git show main:BUG.md`, and the entries leave `BUG.md` through Edit only
       (rule: global CLAUDE.md § Files only Edit and Write may change)
+      Debt 12 is paid by the move and the pointer, though the open entries alone keep `BUG.md`
+      over 2000 lines: open entries never move (rule: debt-format.md § Formatting Rules)
+      Debt 48 (the stale cite in Bug 5's entry) comes due with the move and is paid here as its
+      own commit after it, in the archive (rule: debt-format.md § Paying debt); the comparison
+      below is judged at the move commit, and after it only that cite differs (builder's choice)
       Verified by: a comparison with `git show main:BUG.md` — every closed entry is in the
       archive byte for byte and in the same order, every open entry is still in `BUG.md`
       byte for byte and in the same order, and nothing is in both
+      Reviewed: 2026-12-29 dca0d37a (gaps 2, Philip 0)
 
 - [x] KL-89NY Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
       again, in the run before PR 82's 8M-stack fix merged —

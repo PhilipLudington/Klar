@@ -253,8 +253,12 @@ sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 12: `BUG.md` is over the 2000-line navigation ceiling
+## [x] Debt 12: `BUG.md` is over the 2000-line navigation ceiling
 
+**Status:** Paid
+**Paid:** debt/KL-98BX-archive-closed-bugs, 2026-12-29: the 52 closed entries moved word for
+word to `docs/BUG-FIXED.md`, which the top of `BUG.md` names. `BUG.md` went from 5639 lines to
+3668; the rest is its 130 open entries, which never move, so only fixing bugs shortens it.
 **Kind:** extraction
 **Where:** `BUG.md` (2224 raw lines on 2026-09-29)
 **Due when:** touching `BUG.md` and it is over 2500 raw lines · the next ledger-format change
