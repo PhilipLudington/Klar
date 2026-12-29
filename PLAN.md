@@ -43,22 +43,6 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (completed 2026-10-23: every Windows link reserves an 8M main-thread stack, MSVC
       `/STACK` and MinGW `--stack`)
 - [x] KL-AHKJ (done 2026-10-23) Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23)
-- [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
-- [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. Swept so far: control-flow.md, error-handling.md and enums.md under docs/language/ (tests in PRs 99, 100, 101; mismatches filed 2026-12-24). (Philip, 2026-10-23; same record)
-      One docs page per branch. Left under docs/language/: basics, functions, generics,
-      modules, structs, traits; then docs/types/, memory/, advanced/, stdlib/, appendix/ and
-      getting-started/.
-      Number every rule the page states, with its line. For each, write the smallest program,
-      and the refused case when the rule forbids something. Run it with check, build and the
-      result, `run --vm`, `run --interpret` and the REPL (one line at a time, so join each
-      block onto one line). Run a mismatch twice and search BUG.md before filing it. Where
-      the docs are silent and backends disagree, ask Philip, one question at a time, after
-      reading docs/PHILOSOPHY.md.
-      Commit a program as a test only if it passes. A new test/native file also needs a
-      `get_expected` line in scripts/run-native-tests.sh, or any exit code passes. Break the
-      rule once to see the test fail: in a copy of the repo with `.zig-cache` deleted, or the
-      old binary is silently kept. The format, module and args suites share /tmp names: never
-      run two suites at once, even in two clones.
 - [x] KL-EXUT Nightly CI red at cde6bdf (Linux x86_64 (gate)) — `float_compound_assign` fails to
       link: `undefined reference to 'fmod'`, since f64 `%` lowers to libm's `fmod` and the
       Linux link line has no `-lm` — https://github.com/PhilipLudington/Klar/actions/runs/39440684403
@@ -301,6 +285,64 @@ in user programs first, then checker/contract correctness, then tooling, then de
       `src/parser.zig:947`, `:472`). (blocks Phase 1: the tagged release; Philip,
       2026-12-29; decision: `docs/decisions/2026-12-29-nesting-crash-blocks-v0.6.0.md`)
       Verified by: Bug KL-WXR7's steps to reproduce against its Expected
+
+**Docs checks (Philip, 2026-12-29: after the 13 lines above that block v0.6.0)**
+- [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
+      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH and KL-CRME (Philip, 2026-12-29)
+      Done means every docs page with examples (47 on 2026-12-29) is covered, in one change
+      (Philip, 2026-12-29).
+      A block that only lacks a surrounding `main` gets it from the runner and carries no link
+      (Philip, 2026-12-29).
+      A block that uses something it does not show gets a visible "Full program" link to a
+      `.kl` file in the repo, which the suite runs; the suite also fails when the block's lines
+      are not in that file (Philip, 2026-12-29; decision:
+      `docs/decisions/2026-12-29-docs-examples-link-full-programs.md`).
+      A block that cannot run, or fails today because of a known bug, says so in a note the
+      reader sees, not a hidden comment (Philip, 2026-12-29; same decision).
+      A block that fails today because of an open bug is a known failure, not "cannot run": its
+      mark names the bug and the backend, and the suite goes red when it starts passing (rule:
+      `docs/decisions/2026-10-23-ownership-errors-exit-1.md`; every backend is bound, rule:
+      `docs/decisions/2026-12-22-docs-bind-every-backend.md`).
+      "Cannot run" is only for a block that never could: an elided `...` body, input from a
+      person, an outside library, or a proposal not built (builder's choice).
+      The `var x: T` lines with no value stay as they are, known failures naming KL-ETHX (rule:
+      `docs/decisions/2026-12-23-later-keyword.md`).
+      An `// Error:` comment with words must match the compiler's message on that line, and the
+      doc takes the compiler's words where they differ; one with no words matches any error
+      there. An error on an unmarked line fails the block (builder's choice).
+      An error line that is itself commented out is uncommented for the check. A block with
+      error lines is also run on every backend with those lines removed (builder's choice).
+      Stated output is `// Output:`, `// Prints:` and a comment that is only a literal value
+      beside a `let`, `var` or `println` (rule:
+      `docs/decisions/2026-10-23-spec-conformance.md`, every rule shown by example). A list on
+      one line matches the same values printed one per line (builder's choice).
+      A block documented to panic must crash on every backend; its message and exit code are
+      not compared until Bug KL-YT4V settles them (rule:
+      `docs/decisions/2026-12-23-crash-message-and-exit-code.md`).
+      A mismatch where the doc is plainly wrong is fixed in the doc; any other is filed to
+      BUG.md (rule: `docs/decisions/2026-12-22-docs-bind-every-backend.md`).
+      The suite joins `./run-tests.sh` and can fail it (rule:
+      `docs/decisions/2026-10-23-spec-conformance.md`, "checked on every test run").
+      Verified by: Bug 63's repro — with the `let` assignment check disabled, the
+      `docs/language/basics.md:19` block fails the suite; answer key: the docs' own error and
+      output comments
+      Reviewed: 2026-12-29 7d9acf4b (gaps 17, Philip 2)
+- [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. Swept so far: control-flow.md, error-handling.md and enums.md under docs/language/ (tests in PRs 99, 100, 101; mismatches filed 2026-12-24). (Philip, 2026-10-23; same record)
+      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH and KL-CRME (Philip, 2026-12-29)
+      One docs page per branch. Left under docs/language/: basics, functions, generics,
+      modules, structs, traits; then docs/types/, memory/, advanced/, stdlib/, appendix/ and
+      getting-started/.
+      Number every rule the page states, with its line. For each, write the smallest program,
+      and the refused case when the rule forbids something. Run it with check, build and the
+      result, `run --vm`, `run --interpret` and the REPL (one line at a time, so join each
+      block onto one line). Run a mismatch twice and search BUG.md before filing it. Where
+      the docs are silent and backends disagree, ask Philip, one question at a time, after
+      reading docs/PHILOSOPHY.md.
+      Commit a program as a test only if it passes. A new test/native file also needs a
+      `get_expected` line in scripts/run-native-tests.sh, or any exit code passes. Break the
+      rule once to see the test fail: in a copy of the repo with `.zig-cache` deleted, or the
+      old binary is silently kept. The format, module and args suites share /tmp names: never
+      run two suites at once, even in two clones.
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
 - [x] KL-HSDT Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
