@@ -24,15 +24,17 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
-- [ ] KL-3WWA Debt 57 — codegen emits no `llvm.lifetime` markers, so stack frames never share
-      slots (due: touching `src/codegen/emit.zig`). A project of its own: each of the ~380
-      `buildEntryBlockAlloca` calls needs its slot's start and end worked out, and a wrong
-      end miscompiles. (due debt, 2026-12-29)
-- [ ] KL-98BX Debt 12 — `BUG.md` is over the 2000-line navigation ceiling (due: touching
-      `BUG.md` over 2500 lines; it has about 5600). Opens with a decision: moving the ~2000
-      closed lines word for word needs a script, and only Edit and Write may change `BUG.md`.
-      Target `docs/BUG-FIXED.md` (rule: bug-format.md § Formatting Rules), not the path the
-      entry names. (due debt, 2026-12-29)
+- [ ] KL-98BX Debt 12 — `BUG.md` is over the 2000-line navigation ceiling: move its closed
+      (`## [x]`) entries, about 2000 of its 5600 lines, word for word to `docs/BUG-FIXED.md`
+      (rule: bug-format.md § Formatting Rules), not the path the entry names, and name the
+      archive at the top of `BUG.md`. (due debt; Philip, 2026-12-29: "do the BUG.md clean up
+      now")
+      No script changes `BUG.md`: a shell command may write the archive from
+      `git show main:BUG.md`, and the entries leave `BUG.md` through Edit only
+      (rule: global CLAUDE.md § Files only Edit and Write may change)
+      Verified by: a comparison with `git show main:BUG.md` — every closed entry is in the
+      archive byte for byte and in the same order, every open entry is still in `BUG.md`
+      byte for byte and in the same order, and nothing is in both
 
 - [x] KL-89NY Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
       again, in the run before PR 82's 8M-stack fix merged —
@@ -727,6 +729,10 @@ shows every number in the method, including the ones where Klar loses.
       KL-PKNP, KL-PZJE, KL-R76K, KL-SVHU, KL-TF5C, KL-UT9Q and KL-VX54, one branch per
       System. No new backend starts before it is done. (Philip, 2026-12-29;
       `docs/decisions/2026-12-29-backends-stay-aligned.md`)
+- [ ] KL-3WWA Debt 57 — codegen emits no `llvm.lifetime` markers, so stack frames never share
+      slots. A project of its own: each of the ~380 `buildEntryBlockAlloca` calls needs its
+      slot's start and end worked out, and a wrong end miscompiles. (after v0.6.0; Philip,
+      2026-12-29: "not the stack fix" now)
 - [ ] KL-H5PC Fix every `BUG.md` entry marked Deferred.
 - [ ] KL-3FF7 Pay every open `DEBT.md` entry.
 
