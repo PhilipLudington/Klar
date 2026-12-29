@@ -295,6 +295,12 @@ in user programs first, then checker/contract correctness, then tooling, then de
       tagged release; decision:
       `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-JD7Y's steps to reproduce against its Expected
+- [ ] KL-CRME Expression nesting depth — Bug KL-WXR7: thousands of nested brackets or minus signs
+      overflow the compiler's stack; stop at a maximum depth with an error, name it in the
+      docs, and mail the number to MCP-Klar (`parseGroupedOrTuple`, `parsePrefix`,
+      `src/parser.zig:947`, `:472`). (blocks Phase 1: the tagged release; Philip,
+      2026-12-29; decision: `docs/decisions/2026-12-29-nesting-crash-blocks-v0.6.0.md`)
+      Verified by: Bug KL-WXR7's steps to reproduce against its Expected
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
 - [x] KL-HSDT Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
@@ -511,7 +517,7 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
-      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip; Bugs KL-WDUT, KL-KFGV, KL-YT4V, KL-5DAK, KL-JT4F, KL-XPHR, KL-W8AW, KL-WRV9, KL-YTH3, KL-FZTG and KL-JD7Y added 2026-12-29, judged at Philip's request. Networking Bugs 8, 13, 64 left out, since the trial
+      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip; Bugs KL-WDUT, KL-KFGV, KL-YT4V, KL-5DAK, KL-JT4F, KL-XPHR, KL-W8AW, KL-WRV9, KL-YTH3, KL-FZTG and KL-JD7Y added 2026-12-29, judged at Philip's request; Bug KL-WXR7 added 2026-12-29 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
 - [ ] KL-54DQ Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
