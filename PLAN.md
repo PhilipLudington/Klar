@@ -44,6 +44,20 @@ in user programs first, then checker/contract correctness, then tooling, then de
 - [x] KL-AHKJ (done 2026-10-23) Assignment target checking — Bug 130: element and field writes through a `let` or by-value parameter are refused (deep `let`, decided 2026-10-23); the 8 dependent files move to `var`/`inout self`, and the REPL refuses them again. (Philip, 2026-10-23)
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
 - [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. Swept so far: control-flow.md, error-handling.md and enums.md under docs/language/ (tests in PRs 99, 100, 101; mismatches filed 2026-12-24). (Philip, 2026-10-23; same record)
+      One docs page per branch. Left under docs/language/: basics, functions, generics,
+      modules, structs, traits; then docs/types/, memory/, advanced/, stdlib/, appendix/ and
+      getting-started/.
+      Number every rule the page states, with its line. For each, write the smallest program,
+      and the refused case when the rule forbids something. Run it with check, build and the
+      result, `run --vm`, `run --interpret` and the REPL (one line at a time, so join each
+      block onto one line). Run a mismatch twice and search BUG.md before filing it. Where
+      the docs are silent and backends disagree, ask Philip, one question at a time, after
+      reading docs/PHILOSOPHY.md.
+      Commit a program as a test only if it passes. A new test/native file also needs a
+      `get_expected` line in scripts/run-native-tests.sh, or any exit code passes. Break the
+      rule once to see the test fail: in a copy of the repo with `.zig-cache` deleted, or the
+      old binary is silently kept. The format, module and args suites share /tmp names: never
+      run two suites at once, even in two clones.
 - [x] KL-EXUT Nightly CI red at cde6bdf (Linux x86_64 (gate)) — `float_compound_assign` fails to
       link: `undefined reference to 'fmod'`, since f64 `%` lowers to libm's `fmod` and the
       Linux link line has no `-lm` — https://github.com/PhilipLudington/Klar/actions/runs/39440684403
@@ -204,6 +218,38 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (completed 2026-10-27: every discovery loop, the test runner's included, goes
       through `discoverModules`, which stops at the first module that fails to parse)
       Reviewed: 2026-10-27 e723e687 (gaps 1, Philip 0)
+- [ ] KL-AACA Rc/Arc allocation size — Bug KL-5Z3F: `Rc.new` or `Arc.new` of a struct or enum over
+      8 bytes writes past its heap block (`emitRcNew`, `emitArcNew`,
+      `src/codegen/emit.zig:12626`, `:12754`); the docs' `Expr` example aborts on Linux, and
+      macOS hides the damage. Size both from the data layout. (blocks Phase 1: the tagged
+      release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
+      `docs/decisions/2026-12-22-rc-arc-overrun-blocks-v0.6.0.md`)
+      Verified by: Bug KL-5Z3F's steps to reproduce against its Expected
+- [ ] KL-PCCF Native method-call receivers — Bugs KL-AX5R, KL-CAZP: a method on an enum literal, on a
+      call result, or on an enum inside a trait-bounded generic is never called; the value is
+      0, and a string one segfaults or fails to build (`emitMethodCall`,
+      `src/codegen/emit.zig:11029`). (blocks Phase 1: the tagged release; Philip,
+      2026-12-22) (docs conformance pilot, 2026-12-22; decision:
+      `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
+      Verified by: both bugs' steps to reproduce against their Expected
+- [ ] KL-9QDB Generic enum payload type in a match arm — Bug KL-AUEV: the payload stays type `T`, so
+      printing it segfaults natively and using it as an `i32` is refused
+      (`checkVariantPattern`, `src/checker/patterns.zig`). (blocks Phase 1: the tagged
+      release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
+      `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-AUEV's steps to reproduce against its Expected
+- [ ] KL-VSFN Native range loop end — Bug KL-56AA: a `for` over an inclusive range ending at the
+      largest `i32` wraps and never ends (`emitForLoopRangeLiteral`,
+      `src/codegen/emit.zig:3113`; by reading, `emitRangeNext` too). (blocks Phase 1: the
+      tagged release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
+      `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-56AA's steps to reproduce against its Expected
+- [ ] KL-385A Native map loop with one variable — Bug KL-D9NH: `for entry: (K, V) in map` passes
+      check, then the build stops with `UnsupportedFeature` (`emitForLoopMap`,
+      `src/codegen/emit.zig:3984`). (blocks Phase 1: the tagged release; Philip, 2026-12-22)
+      (docs conformance pilot, 2026-12-22; decision:
+      `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-D9NH's steps to reproduce against its Expected
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
 - [x] KL-HSDT Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
@@ -302,18 +348,6 @@ in user programs first, then checker/contract correctness, then tooling, then de
       instruction (`GC.collectIfRequested`), and `markValue` traces Future payloads. Stress-GC
       runs live in the unit tests (`src/vm_gc_test.zig`); the runner flag stays the Phase 0 task
       (departed: collect at safe points, not temp-root each caller). (qa-audit 2026-09-04)
-- [ ] KL-VSFN Bug KL-56AA — native `for` over an inclusive range ending at the largest `i32` wraps and
-      never ends (`emitForLoopRangeLiteral`, `src/codegen/emit.zig:3113`). (hang)
-      (docs conformance pilot, 2026-12-22)
-- [ ] KL-AACA Bug KL-5Z3F — `Rc.new` or `Arc.new` of a struct or enum over 8 bytes writes past its heap
-      block (`emitRcNew`, `emitArcNew`, `src/codegen/emit.zig:12626`, `:12754`); the docs'
-      `Expr` example aborts. (crash) (docs conformance pilot, 2026-12-22)
-- [ ] KL-PCCF Bug KL-AX5R — native skips a method called directly on an enum literal or a call result;
-      one returning a string then segfaults (`emitMethodCall`, `src/codegen/emit.zig:11029`).
-      (crash) (docs conformance pilot, 2026-12-22)
-- [ ] KL-9QDB Bug KL-AUEV — a generic enum's payload stays type `T` in a match arm, so printing it
-      segfaults natively (`checkVariantPattern`, `src/checker/patterns.zig`). (crash)
-      (docs conformance pilot, 2026-12-22)
 - [ ] KL-ZDA9 Bug 18 — VM carries no integer width: i128 arithmetic + no-op `.trunc#` (`src/vm.zig:1292`,
       `:1381`); carry the declared width in the value or opcode. (blocks Phase 0: the
       three-backend parity test, seeded with this trigger) (qa-audit 2026-09-04)
@@ -432,7 +466,7 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
-      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
+      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
 - [ ] KL-54DQ Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
@@ -447,10 +481,8 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       2026-03-16). The public v0.5.0 GitHub release body opens with the same stray line;
       fix it when publishing v0.6.0.
 - [ ] KL-UPJK Known issues: list every open `BUG.md` entry a native-backend program can hit, one
-      line each, in the release notes. Include Bug 132
-      (`klar check` reports false use-after-move after an early return or a loop
-      reassignment, and exits 1) even though native builds skip the ownership pass
-      (Philip, 2026-10-23; docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md).
+      line each, in the release notes. Bug 132, once meant to be listed here
+      (docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md), is fixed and stays out.
       Include Bug KL-GG8X (`klar run --vm` fails calls to `inout self` methods) though it
       is VM only (Philip, 2026-12-07; docs/decisions/2026-12-07-vm-inout-self-after-v0.6.0.md).
 - [ ] KL-H39R Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native

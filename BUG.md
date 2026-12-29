@@ -4852,9 +4852,6 @@ the review of PR 102, 2026-12-24.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a wrong value or a loud build failure, no crash, and not in
-the cut set Philip approved (2026-10-17).
-
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
 **Description:** `fn get#[T: Describable](x: T) -> i32 { return x.code() }` called with an
@@ -4879,8 +4876,6 @@ verification: "Call parameter type does not match function signature!".
 ## [ ] Bug KL-D9NH: A map loop with one tuple variable passes `klar check` and fails native build
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — a loud build failure, and `for (key, value) in map` works.
 
 **System:** native map loops — `emitForLoopMap` (`src/codegen/emit.zig:3984`)
 
@@ -5348,8 +5343,11 @@ the cause; not confirmed.
 **Description:** `Color.Red` and `Color::Red` both work in a pattern. Philip decided only
 the `::` form stays (docs/decisions/2026-12-23-patterns-use-double-colon.md). docs/language/enums.md:46
 says the opposite, so that line, the docs' examples and about 101 pattern lines in
-`stdlib/`, `examples/` and `test/` change with the fix. A bare `Red =>` is accepted too;
-the decision does not cover it.
+`stdlib/`, `examples/` and `test/` change with the fix. Five tests from PR 101 in
+`test/check/` are among them: `enum_pattern_missing_payload_rejected`,
+`enum_pattern_payload_on_plain_variant_rejected`, `enum_unknown_variant_pattern_rejected`,
+`enum_create_with_dot_rejected` and `enum_create_payload_with_dot_rejected`. A bare
+`Red =>` is accepted too; the decision does not cover it.
 
 **Steps to reproduce:**
 1. `enum Color { Red, Green }`, `main`: `let c: Color = Color::Green ⏎ match c { ⏎ Color.Red => { println("red") } ⏎ Color.Green => { println("green") } ⏎ }`
@@ -5478,7 +5476,8 @@ interpreter error exits in `src/main.zig`
 **Description:** Every backend should print what went wrong and exit with one fixed code
 used only for crashes (docs/decisions/2026-12-23-crash-message-and-exit-code.md). Native
 stops on a bare trap instead, and loses output printed before the crash when its output is
-not a terminal.
+not a terminal. The tests marked `// Expected: trap`, PR 100's `error_handling_unwrap_err_trap`
+and `error_handling_unwrap_none_trap` among them, change with the fix.
 
 **Steps to reproduce:**
 1. In `main`: `println("before") ⏎ let o: ?i32 = None ⏎ let v: i32 = o! ⏎ println("{v}")`
