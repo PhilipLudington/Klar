@@ -253,8 +253,12 @@ sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 12: `BUG.md` is over the 2000-line navigation ceiling
+## [x] Debt 12: `BUG.md` is over the 2000-line navigation ceiling
 
+**Status:** Paid
+**Paid:** debt/KL-98BX-archive-closed-bugs, 2026-12-29: the 52 closed entries moved word for
+word to `docs/BUG-FIXED.md`, which the top of `BUG.md` names. `BUG.md` went from 5639 lines to
+3668; the rest is its 130 open entries, which never move, so only fixing bugs shortens it.
 **Kind:** extraction
 **Where:** `BUG.md` (2224 raw lines on 2026-09-29)
 **Due when:** touching `BUG.md` and it is over 2500 raw lines · the next ledger-format change
@@ -262,9 +266,9 @@ sdlc record to follow). Re-file by hand if this test is ever wanted.
 **Description:** The ledger only grows. Closed entries make up most of it, and every review
 of a branch that files or closes a bug measures it again as file growth.
 
-**Payment:** Move closed (`## [x]`) entries into `docs/history/BUG-closed.md`, keeping their
-numbers, and leave a one-line pointer at the top of `BUG.md`. Confirm first that AirTower's
-bug badge reads only open entries.
+**Payment:** Move closed (`## [x]`) entries word for word into `docs/BUG-FIXED.md`, keeping
+their numbers, and leave a one-line pointer at the top of `BUG.md`. AirTower's bug badge
+reads only open entries (bug-format.md § Badge States).
 
 **Found by:** /qa-review WATCH [file-growth], seen on ci-baseline-zig-016, ci-upgrade-runners-actions and fix/bug-79-integration-crash (2026-09-27 to 2026-09-29) — Growth — reviewer's reading, not re-verified.
 
@@ -1112,9 +1116,11 @@ all five IR checks moved unchanged to `scripts/native-ir-checks.sh`, which the r
 
 ---
 
-## [ ] Debt 48: Bug 5's description still cites `emit.zig:491 at HEAD`
+## [x] Debt 48: Bug 5's description still cites `emit.zig:491 at HEAD`
 
-**Status:** Open
+**Status:** Paid
+**Paid:** debt/KL-98BX-archive-closed-bugs, 2026-12-29 (due: the entry moved): the description,
+now in `docs/BUG-FIXED.md`, names the function and its file with no line number.
 **Kind:** documentation
 **Where:** `BUG.md` Bug 5 `**Description:**`
 **Due when:** touching Bug 5's entry in `BUG.md`
@@ -1316,7 +1322,7 @@ sdlc record to follow). Re-file by hand if this test is ever wanted.
 **Status:** Open
 **Kind:** performance
 **Where:** `src/codegen/emit.zig` `buildEntryBlockAlloca`
-**Due when:** touching `src/codegen/emit.zig` · when a Klar program overflows the 8M stack on any platform
+**Due when:** after v0.6.0 (Philip, 2026-12-29; until then a change to `emit.zig` does not make it due) · when a Klar program overflows the 8M stack on any platform
 
 **Description:** Since f7cccf6 (Bug 5) every alloca is built in its function's entry block,
 so a frame holds a slot for every branch's temporaries at once. With no `llvm.lifetime.start`
