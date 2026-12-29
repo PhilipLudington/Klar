@@ -24,6 +24,16 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
+- [ ] KL-3WWA Debt 57 — codegen emits no `llvm.lifetime` markers, so stack frames never share
+      slots (due: touching `src/codegen/emit.zig`). A project of its own: each of the ~380
+      `buildEntryBlockAlloca` calls needs its slot's start and end worked out, and a wrong
+      end miscompiles. (due debt, 2026-12-29)
+- [ ] KL-98BX Debt 12 — `BUG.md` is over the 2000-line navigation ceiling (due: touching
+      `BUG.md` over 2500 lines; it has about 5600). Opens with a decision: moving the ~2000
+      closed lines word for word needs a script, and only Edit and Write may change `BUG.md`.
+      Target `docs/BUG-FIXED.md` (rule: bug-format.md § Formatting Rules), not the path the
+      entry names. (due debt, 2026-12-29)
+
 - [x] KL-89NY Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
       again, in the run before PR 82's 8M-stack fix merged —
       https://github.com/PhilipLudington/Klar/actions/runs/40099558667 (found: nightly

@@ -1704,6 +1704,25 @@ Re-file by hand if this test is ever wanted.
 
 ---
 
+## [ ] Debt KL-5NWR: The native test runner cannot run one test
+
+**Status:** Open
+**Kind:** tooling
+**Where:** `scripts/run-native-tests.sh`
+**Due when:** touching `scripts/run-native-tests.sh`
+
+**Description:** The runner takes no test name, so seeing one test fail costs the whole
+suite, about 2.5 minutes.
+
+**Payment:** Add a single-test filter to the test wrapper: `run-native-tests.sh <name>` runs
+the tests and IR checks of that name only, and does not write `.native-test-results.json`.
+
+**Verified by:** the runner's own output: one name given, one test run, results file untouched.
+
+**Found by:** /continue-plan on fix/bug-kl-5z3f-rc-arc-alloc-size, 2026-12-29.
+
+---
+
 ## [ ] Debt KL-RFBT: The docs call a `read_file` that does not exist, and call `if` and `match` expressions
 
 **Status:** Open
