@@ -659,6 +659,11 @@ shows every number in the method, including the ones where Klar loses.
 - No open `DEBT.md` entry.
 
 ### Tasks
+- [ ] KL-4N7D Backend alignment — bring the VM, the interpreter and the REPL level with native,
+      ahead of the rest of this phase: Bugs KL-KG8W, KL-KG9M, KL-N2YF, KL-NRPG, KL-PBUV,
+      KL-PKNP, KL-PZJE, KL-R76K, KL-SVHU, KL-TF5C, KL-UT9Q and KL-VX54, one branch per
+      System. No new backend starts before it is done. (Philip, 2026-12-29;
+      `docs/decisions/2026-12-29-backends-stay-aligned.md`)
 - [ ] KL-H5PC Fix every `BUG.md` entry marked Deferred.
 - [ ] KL-3FF7 Pay every open `DEBT.md` entry.
 
