@@ -1,6 +1,6 @@
 // Rc.new and Arc.new of values that are not 8 bytes (Bug KL-5Z3F).
 // A block smaller than its value corrupts the heap: Linux aborts, macOS may not.
-// scripts/run-native-tests.sh (rc_arc_alloc_lowering) also reads this file's IR and
+// scripts/native-ir-checks.sh (rc_arc_alloc_lowering) also reads this file's IR and
 // lists every allocation below in order; update that list when adding one here.
 
 enum Expr {

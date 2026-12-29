@@ -1091,9 +1091,9 @@ sdlc record to follow). Re-file by hand if this test is ever wanted.
 
 ---
 
-## [ ] Debt 47: The native runner's IR checks are inline in `run-native-tests.sh`, now in the Watch band
+## [x] Debt 47: The native runner's IR checks are inline in `run-native-tests.sh`, now in the Watch band
 
-**Status:** Open
+**Status:** Paid
 **Kind:** extraction
 **Where:** `scripts/run-native-tests.sh` (561 raw, ~452 code lines)
 **Due when:** touching `scripts/run-native-tests.sh` with another IR check
@@ -1107,6 +1107,8 @@ runner, starting with `alloca_entry_block` (~46 lines).
 **Found by:** /qa-review on fix/bug-5-entry-block-allocas, 2026-10-22 — file-size-checker
 WATCH, seen also on fix/bug-34-enum-payload-layout and fix/bug-74-75-runtime-checks;
 reviewer's reading, not re-verified.
+**Paid:** 2026-12-29, fix/bug-kl-5z3f-rc-arc-alloc-size (due: the branch adds an IR check):
+all five IR checks moved unchanged to `scripts/native-ir-checks.sh`, which the runner sources.
 
 ---
 
