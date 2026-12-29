@@ -1,0 +1,8 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:130: `Some` in a `?i32` holds an `i32`.
+
+fn main() -> i32 {
+    let o: ?i32 = Some("x")
+    println("ran")
+    return 0
+}

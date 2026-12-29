@@ -1,0 +1,16 @@
+// Expected: check-error undefined_field
+// docs/language/enums.md:72: payloads are read by pattern matching, not by field access.
+
+enum Message {
+    Text(string),
+    Number(i32),
+    Position(i32, i32),
+    Empty,
+}
+
+fn main() -> i32 {
+    let m: Message = Message::Number(42)
+    let n: i32 = m.0
+    println("{n}")
+    return 0
+}

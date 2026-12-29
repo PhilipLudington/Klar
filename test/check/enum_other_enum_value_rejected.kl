@@ -1,0 +1,16 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:3: a variant of one enum is not a value of another.
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+enum Fruit { Apple, Pear }
+
+fn main() -> i32 {
+    let c: Color = Fruit::Apple
+    println("ran")
+    return 0
+}
