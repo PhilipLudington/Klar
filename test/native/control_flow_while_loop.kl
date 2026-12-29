@@ -1,0 +1,80 @@
+// docs/language/control-flow.md, "while", "loop" and nested loops: break and continue.
+// Expected exit code: 0
+
+fn main() -> i32 {
+    // Test 1: while runs until its condition is false, and not at all if it starts false
+    var count: i32 = 0
+    while count < 5 {
+        count = count + 1
+    }
+    if count != 5 {
+        return 1
+    }
+    while false {
+        return 2
+    }
+
+    // Test 2: break and continue in while (adds the odd numbers below 10)
+    var i: i32 = 0
+    var odd_sum: i32 = 0
+    while true {
+        if i >= 10 {
+            break
+        }
+        i = i + 1
+        if i % 2 == 0 {
+            continue
+        }
+        odd_sum = odd_sum + i
+    }
+    if odd_sum != 25 {
+        return 3
+    }
+
+    // Test 3: loop repeats until break
+    var attempts: i32 = 0
+    loop {
+        attempts = attempts + 1
+        if attempts >= 10 {
+            break
+        }
+    }
+    if attempts != 10 {
+        return 4
+    }
+
+    // Test 4: break leaves only the innermost loop
+    var outer: i32 = 0
+    var inner: i32 = 0
+    while outer < 3 {
+        loop {
+            inner = inner + 1
+            break
+        }
+        outer = outer + 1
+    }
+    if outer != 3 {
+        return 5
+    }
+    if inner != 3 {
+        return 6
+    }
+
+    // Test 5: nested loops run the inner loop in full each time
+    var a: i32 = 0
+    var cells: i32 = 0
+    while a < 3 {
+        var c: i32 = 0
+        while c < 3 {
+            cells = cells + 1
+            c = c + 1
+        }
+        a = a + 1
+    }
+    if cells != 9 {
+        return 7
+    }
+
+    println("control_flow_while_loop ok")
+    return 0
+}
