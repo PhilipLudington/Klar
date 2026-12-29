@@ -1694,3 +1694,24 @@ test using `y[0] = 2` and `y.x = 2`.
 reviewer's reading, not re-verified.
 **Closed:** 2026-12-22 — review no longer files test gaps (Philip's call, 2026-10-25).
 Re-file by hand if this test is ever wanted.
+
+---
+
+## [ ] Debt KL-RFBT: The docs call a `read_file` that does not exist, and call `if` and `match` expressions
+
+**Status:** Open
+**Kind:** documentation
+**Where:** `README.md:170`, `docs/language/error-handling.md:141`, `:147`, `:188`, `docs/types/result.md:78`, `:89`, `:218`, `:245`, `:351`, `:354`, `docs/advanced/operators.md:181`, `docs/language/control-flow.md:5`, `:62`
+**Due when:** touching any of these pages · KL-BXAS (docs examples as tests) starts
+
+**Description:** The examples read files with `read_file`, which no backend knows. The
+real function is `fs_read_string(path) -> Result#[String, IoError]`
+(docs/types/io-types.md); the docs change and no alias is added
+(docs/decisions/2026-12-23-parse-int-stays-optional.md). Separately, control-flow.md's
+headings say "if Expressions" and "match Expressions", but both are statements
+(docs/AI-GUIDE.md).
+
+**Payment:** Rewrite the examples with `fs_read_string`, allowing for its `String` and
+`IoError` types, and rename the two headings to "if Statements" and "match Statements".
+
+**Found by:** docs conformance pilot (KL-FU6U), 2026-12-22 (PRs 99, 100).
