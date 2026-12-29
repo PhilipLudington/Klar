@@ -1,4 +1,5 @@
 # Klar Compiler Bugs
+<!-- format: bug 1 -->
 
 ## [x] Bug 1: `[String]` array indexing segfaults at runtime
 
