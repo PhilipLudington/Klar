@@ -1,7 +1,7 @@
 // test_type_resolve_alloc.kl - Regression test for Bug 5
 // Tests: codegen resolveTypeExprDirect handles ?T, Result#[T,E], and nested
 //        type combinations without leaking heap-allocated type objects.
-// Expected exit code: 0 (accept any via -1)
+// Expected exit code: 0 (the runner's default)
 
 fn maybe_value(flag: bool) -> ?i32 {
     if flag {

@@ -15,8 +15,8 @@ fn main() -> i32 {
     }
 
     let bytes_written: i32 = write_result!
-    // "Hello\n" + null terminator = 7 bytes
-    if bytes_written != 7 {
+    // "Hello\n" is 6 bytes
+    if bytes_written != 6 {
         return 2  // Wrong byte count
     }
 

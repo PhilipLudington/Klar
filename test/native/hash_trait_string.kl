@@ -14,8 +14,8 @@ fn main() -> i32 {
         // Also verify that different strings give different hashes
         let s2: string = "world"
         let h3: i64 = s2.hash()
-        let diff2: i64 = h1 - h3
-        if diff2 == zero {
+        // Compared, not subtracted: the difference of two hashes can overflow an i64
+        if h1 == h3 {
             // Different strings shouldn't hash to the same value
             return 2
         }

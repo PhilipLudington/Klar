@@ -21,6 +21,12 @@ HELPER_C="$TEST_DIR/ffi/helper.c"
 BUILD_DIR="$SCRIPT_DIR/build"
 mkdir -p "$BUILD_DIR"
 
+# The file tests write to /tmp. A native Windows program reads that as \tmp on the current
+# drive, which Git Bash's own /tmp is not, so make it.
+if [[ "$OS" == "Windows_NT" ]]; then
+    mkdir -p "$(cygpath -u "$(cd "$SCRIPT_DIR" && pwd -W | cut -c1-2)/tmp")"
+fi
+
 # Ensure compiler is built
 if [ ! -f "$KLAR" ]; then
     echo "Building Klar compiler first..."
@@ -90,6 +96,16 @@ is_trap_exit() {
     fi
 }
 
+# Did the test exit with what get_expected names? "any" accepts every code. "abort" is
+# SIGABRT (134) on POSIX and any non-zero exit on Windows, as for a trap.
+is_expected_exit() {
+    case "$1" in
+        any) true ;;
+        abort) if [[ "$OS" == "Windows_NT" ]]; then [ "$2" -ne 0 ]; else [ "$2" -eq 134 ]; fi ;;
+        *) [ "$2" -eq "$1" ] ;;
+    esac
+}
+
 # Check if test expects a build error (looks in first 5 lines)
 expects_build_error() {
     head -5 "$1" | grep -q "// Expected: build-error"
@@ -116,7 +132,7 @@ should_skip() {
     return 1
 }
 
-# Get expected result for a test
+# Get expected result for a test: its exit code, "abort" or "any" (is_expected_exit)
 get_expected() {
     case "$1" in
         arith) echo 50 ;;
@@ -197,10 +213,46 @@ get_expected() {
         loop_stack_temporaries) echo 0 ;;  # 200,000 loop iterations in constant stack (Bug 5)
         loop_stack_methods) echo 0 ;;  # array and string methods in a loop (Bug 5)
         cell_loop_identity) echo 0 ;;  # each Cell made in a loop keeps its own value
+        rc_arc_alloc_size) echo 0 ;;  # Rc.new and Arc.new of values over 8 bytes (Bug KL-5Z3F)
         control_flow_if) echo 0 ;;  # if/else chains take the right branch (KL-FU6U)
         control_flow_match) echo 0 ;;  # integer patterns and the _ wildcard (KL-FU6U)
         control_flow_while_loop) echo 0 ;;  # while, loop, break and continue (KL-FU6U)
-        *) echo -1 ;;  # -1 means accept any result
+        # return 42 when every check passed (Debt 34)
+        arc_drop|assoc_type_generic|assoc_type_with_bounds|bufreader_basic|bufreader_readline|\
+        bufwriter_basic|comptime_block|comptime_struct|extern_fn_basic|extern_fn_call|\
+        extern_fn_out|extern_fn_variadic|file_error|file_read_buffer|file_write|for_array|\
+        for_range|for_slice|generic_enum|generic_struct|generic_struct_method|io_generic|\
+        iter_trait_basic|list_basic|list_clone|list_drop|list_recursive_pass|list_shared_push|\
+        list_with_capacity|map_shared_insert|nested_struct_field|optional_expect|range_basic|\
+        range_inclusive|rc_drop|read_trait_basic|ref_addr|ref_self_generic|ref_self_method|\
+        result_expect|result_ok|result_unwrap_ok|self_type_impl|slice_in_struct|stdin_basic|\
+        stdout_basic|string_interp|string_shared_push|struct|struct_method|struct_order|\
+        struct_param|struct_static_method|\
+        test_assert_pass|test_block_skipped_by_build_and_run|trait_basic|trait_bounds|\
+        trait_default|trait_inheritance|trait_method_inout_bounds|trait_method_ref_bounds|\
+        trait_method_through_bounds|trait_method_with_args|write_trait_basic) echo 42 ;;
+        # return a value the source computes (Debt 34)
+        array_of_structs) echo 51 ;;
+        closure_arg) echo 30 ;;
+        closure_arg_capture) echo 50 ;;
+        closure_capture) echo 25 ;;
+        closure_map) echo 45 ;;
+        closure_multi_capture) echo 32 ;;
+        closure_return) echo 15 ;;
+        closure_return_simple) echo 15 ;;
+        closure_simple) echo 15 ;;
+        generic_enum_match) echo 100 ;;
+        link_libm) echo 2 ;;
+        result_err) echo 1 ;;
+        result_is_ok) echo 1 ;;
+        result_unwrap_err) echo 99 ;;
+        trait_multi_inherit) echo 60 ;;
+        # a failed assert or a panic ends the program through abort()
+        test_assert_eq_fail|test_assert_fail|test_panic) echo abort ;;
+        # `main` returns void, whose exit code is a leftover number until Bug KL-JD7Y is fixed
+        comptime_fn|comptime_fn_simple|comptime_param|comptime_recursive|\
+        comptime_recursive_simple|generics_basic|result_context) echo any ;;
+        *) echo 0 ;;  # every other test returns 0 when it passes (Debt 34, Bug 7)
     esac
 }
 
@@ -287,7 +339,7 @@ for f in $(find "$TEST_DIR" -name "*.kl" | sort); do
                 fi
                 FAILURES="$FAILURES\"$name: expected a trap, got exit $result\""
             fi
-        elif [ "$expected" = "-1" ] || [ $result -eq $expected ]; then
+        elif is_expected_exit "$expected" $result; then
             echo "✓ $name (exit: $result)"
             PASSED=$((PASSED + 1))
         else
@@ -326,187 +378,16 @@ for f in $(find "$TEST_DIR" -name "*.kl" | sort); do
     fi
 done
 
-# Trap lowering (Bug 73): every runtime check's failure block must call
-# llvm.trap before its `unreachable`. A bare `unreachable` is undefined
-# behavior: aarch64 Linux emits no instruction for it, so a failed check falls
-# through into whatever code follows (array_bounds hung there), and the
-# optimizer may delete the check outright. test/native/runtime_traps.kl reaches
-# each kind of check; this compiles it to LLVM IR (no link) and reads the IR.
-trap_name="runtime_trap_lowering"
-trap_dir="$BUILD_DIR/klar_trap_ir_$$"
-mkdir -p "$trap_dir"
-trap_ir="$trap_dir/runtime_traps.ll"
-( cd "$trap_dir" && "$KLAR" build "$TEST_DIR/runtime_traps.kl" -c -o "$trap_dir/runtime_traps.o" --emit-llvm >/dev/null 2>&1 )
-if [ -f "$trap_ir" ]; then
-    # Pair each failure-block label with its first instruction.
-    trap_blocks=$(awk '
-        /^[A-Za-z_.0-9]*(fail|trap|failed)[0-9]*:/ { label = $1; next }
-        label != "" && NF > 0 { print label " " $0; label = "" }
-    ' "$trap_ir")
-    trap_total=$(printf '%s\n' "$trap_blocks" | grep -c . || true)
-    trap_bare=$(printf '%s\n' "$trap_blocks" | grep -v "call void @llvm.trap()" | grep -c . || true)
-    # Every kind of check must still reach the IR, and the fixture's block count
-    # must not drop: a failure block that disappears is a check that was lost
-    # (Debt 6). Raise the floor when runtime_traps.kl gains a site.
-    TRAP_BLOCK_FLOOR=33
-    trap_missing=""
-    for kind in bounds.fail list.bounds.fail set.fail overflow_trap div.fail unwrap.fail unwrap_err.fail match.failed; do
-        if ! printf '%s\n' "$trap_blocks" | awk -v k="$kind" '{ l = $1; sub(/[0-9]*:$/, "", l); if (l == k) f = 1 } END { exit !f }'; then
-            trap_missing="$trap_missing $kind"
-        fi
-    done
-    if [ "$trap_bare" -eq 0 ] && [ "$trap_total" -ge "$TRAP_BLOCK_FLOOR" ] && [ -z "$trap_missing" ]; then
-        echo "✓ $trap_name ($trap_total failure blocks trap)"
-        PASSED=$((PASSED + 1))
-    else
-        if [ "$trap_bare" -ne 0 ]; then
-            trap_why="$trap_bare of $trap_total failure blocks do not call llvm.trap"
-        elif [ -n "$trap_missing" ]; then
-            trap_why="no failure block for:$trap_missing"
-        else
-            trap_why="$trap_total failure blocks, fewer than $TRAP_BLOCK_FLOOR"
-        fi
-        echo "✗ $trap_name ($trap_why)"
-        printf '%s\n' "$trap_blocks" | grep -v "call void @llvm.trap()" | head -5 | sed 's/^/  /'
-        FAILED=$((FAILED + 1))
-        if [ -n "$FAILURES" ]; then
-            FAILURES="$FAILURES,"
-        fi
-        FAILURES="$FAILURES\"$trap_name: $trap_why\""
-    fi
-else
-    echo "✗ $trap_name (runtime_traps.kl did not compile to LLVM IR)"
+# What an exit code cannot show is checked in the LLVM IR; new IR checks go there.
+# A file that is missing or does not parse is a failure, or its checks would be skipped unseen.
+if ! source "$SCRIPT_DIR/scripts/native-ir-checks.sh"; then
+    echo "✗ native_ir_checks (scripts/native-ir-checks.sh did not load)"
     FAILED=$((FAILED + 1))
     if [ -n "$FAILURES" ]; then
         FAILURES="$FAILURES,"
     fi
-    FAILURES="$FAILURES\"$trap_name: runtime_traps.kl did not compile to LLVM IR\""
+    FAILURES="$FAILURES\"native_ir_checks: scripts/native-ir-checks.sh did not load\""
 fi
-rm -rf "$trap_dir"
-
-# Cell drop (Bug 106): a Cell#[T] is stack storage, so no Cell variable may be
-# dropped through klar_rc_drop, which reads a refcount header 16 bytes before the
-# pointer and frees it. test/native/cell_shapes.kl binds five Cells and one Rc;
-# its IR must call klar_rc_drop exactly once, for the Rc.
-cell_name="cell_drop_lowering"
-cell_dir="$BUILD_DIR/klar_cell_ir_$$"
-mkdir -p "$cell_dir"
-cell_ir="$cell_dir/cell_shapes.ll"
-( cd "$cell_dir" && "$KLAR" build "$TEST_DIR/cell_shapes.kl" -c -o "$cell_dir/cell_shapes.o" --emit-llvm >/dev/null 2>&1 )
-if [ -f "$cell_ir" ]; then
-    cell_drops=$(grep -c "call void @klar_rc_drop(" "$cell_ir" || true)
-    if [ "$cell_drops" -eq 1 ]; then
-        echo "✓ $cell_name (only the Rc is dropped as an Rc)"
-        PASSED=$((PASSED + 1))
-    else
-        cell_why="$cell_drops klar_rc_drop calls, expected 1 (the Rc only)"
-        echo "✗ $cell_name ($cell_why)"
-        FAILED=$((FAILED + 1))
-        if [ -n "$FAILURES" ]; then
-            FAILURES="$FAILURES,"
-        fi
-        FAILURES="$FAILURES\"$cell_name: $cell_why\""
-    fi
-else
-    echo "✗ $cell_name (cell_shapes.kl did not compile to LLVM IR)"
-    FAILED=$((FAILED + 1))
-    if [ -n "$FAILURES" ]; then
-        FAILURES="$FAILURES,"
-    fi
-    FAILURES="$FAILURES\"$cell_name: cell_shapes.kl did not compile to LLVM IR\""
-fi
-rm -rf "$cell_dir"
-
-# Enum payload offsets (Bug 34): each element of a tuple payload is stored at its
-# aligned offset in the payload bytes. A multi-element payload cannot be read back
-# in a match yet, so this reads the IR of test/native/enum_payload_layout.kl:
-# `Pair::V(7, 99)` must store its i64 at offset 8 and `Pair::C('x', 42)` its i32
-# at offset 4, not at the 1 a running sum of 1-byte sizes gives.
-layout_name="enum_payload_offsets"
-layout_dir="$BUILD_DIR/klar_layout_ir_$$"
-mkdir -p "$layout_dir"
-layout_ir="$layout_dir/enum_payload_layout.ll"
-( cd "$layout_dir" && "$KLAR" build "$TEST_DIR/enum_payload_layout.kl" -c -o "$layout_dir/enum_payload_layout.o" --emit-llvm >/dev/null 2>&1 )
-if [ -f "$layout_ir" ]; then
-    # Pair each payload store with the byte offset of the GEP that names its slot.
-    layout_stores=$(awk '
-        /%enum\.payload\.(elem|field)[0-9]* = getelementptr i8,/ { off[$1] = $NF; next }
-        /^ *store / && /%enum\.payload\.(elem|field)[0-9]*,/ {
-            p = $0; sub(/.*ptr /, "", p); sub(/,.*/, "", p)
-            print $2, $3, off[p]
-        }
-    ' "$layout_ir" | tr -d ',')
-    layout_missing=""
-    for want in "i64 99 8" "i32 42 4"; do
-        if ! printf '%s\n' "$layout_stores" | grep -qx "$want"; then
-            layout_missing="$layout_missing [$want]"
-        fi
-    done
-    if [ -z "$layout_missing" ]; then
-        echo "✓ $layout_name (tuple payload elements sit at aligned offsets)"
-        PASSED=$((PASSED + 1))
-    else
-        layout_why="no payload store at type/value/offset:$layout_missing"
-        echo "✗ $layout_name ($layout_why)"
-        printf '%s\n' "$layout_stores" | sed 's/^/  /'
-        FAILED=$((FAILED + 1))
-        if [ -n "$FAILURES" ]; then
-            FAILURES="$FAILURES,"
-        fi
-        FAILURES="$FAILURES\"$layout_name: $layout_why\""
-    fi
-else
-    echo "✗ $layout_name (enum_payload_layout.kl did not compile to LLVM IR)"
-    FAILED=$((FAILED + 1))
-    if [ -n "$FAILURES" ]; then
-        FAILURES="$FAILURES,"
-    fi
-    FAILURES="$FAILURES\"$layout_name: enum_payload_layout.kl did not compile to LLVM IR\""
-fi
-rm -rf "$layout_dir"
-
-# Entry-block allocas (Bug 5): an `alloca` outside a function's entry block takes
-# fresh stack space each time it runs, freed only when the function returns, so one
-# inside a loop body grows the stack every iteration. This reads the IR of
-# test/native/loop_stack_temporaries.kl and loop_stack_methods.kl, whose loops call
-# builtins, List, array and string methods, and requires every `alloca` to sit in
-# its function's first block.
-alloca_name="alloca_entry_block"
-alloca_dir="$BUILD_DIR/klar_alloca_ir_$$"
-mkdir -p "$alloca_dir"
-for alloca_src in loop_stack_temporaries loop_stack_methods; do
-    alloca_ir="$alloca_dir/$alloca_src.ll"
-    ( cd "$alloca_dir" && "$KLAR" build "$TEST_DIR/$alloca_src.kl" -c -o "$alloca_dir/$alloca_src.o" --emit-llvm >/dev/null 2>&1 )
-    if [ -f "$alloca_ir" ]; then
-        # Block 0 is the function's first block; each later label starts another.
-        alloca_counts=$(awk '
-            /^define / { infn = 1; blk = 0; seen = 0; next }
-            /^}/ { infn = 0; next }
-            !infn { next }
-            /^[A-Za-z_.0-9]+:/ { if (seen) blk++; seen = 1; next }
-            NF > 0 { seen = 1 }
-            /= alloca / { total++; if (blk > 0) outside++ }
-            END { printf "%d %d\n", total, outside }
-        ' "$alloca_ir")
-        alloca_total=${alloca_counts% *}
-        alloca_outside=${alloca_counts#* }
-        if [ "$alloca_total" -gt 0 ] && [ "$alloca_outside" -eq 0 ]; then
-            echo "✓ $alloca_name: $alloca_src ($alloca_total allocas, all in entry blocks)"
-            PASSED=$((PASSED + 1))
-            continue
-        fi
-        alloca_why="$alloca_src: $alloca_outside of $alloca_total allocas outside an entry block"
-    else
-        alloca_why="$alloca_src.kl did not compile to LLVM IR"
-    fi
-    echo "✗ $alloca_name ($alloca_why)"
-    FAILED=$((FAILED + 1))
-    if [ -n "$FAILURES" ]; then
-        FAILURES="$FAILURES,"
-    fi
-    FAILURES="$FAILURES\"$alloca_name: $alloca_why\""
-done
-rm -rf "$alloca_dir"
 
 # Timeout branch (Debt 7): a binary that never returns must be reported as timed
 # out, not hang the job or pass. test/native/timeout_hang.kl loops forever; run it

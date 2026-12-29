@@ -24,6 +24,16 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
+- [ ] KL-3WWA Debt 57 — codegen emits no `llvm.lifetime` markers, so stack frames never share
+      slots (due: touching `src/codegen/emit.zig`). A project of its own: each of the ~380
+      `buildEntryBlockAlloca` calls needs its slot's start and end worked out, and a wrong
+      end miscompiles. (due debt, 2026-12-29)
+- [ ] KL-98BX Debt 12 — `BUG.md` is over the 2000-line navigation ceiling (due: touching
+      `BUG.md` over 2500 lines; it has about 5600). Opens with a decision: moving the ~2000
+      closed lines word for word needs a script, and only Edit and Write may change `BUG.md`.
+      Target `docs/BUG-FIXED.md` (rule: bug-format.md § Formatting Rules), not the path the
+      entry names. (due debt, 2026-12-29)
+
 - [x] KL-89NY Nightly CI red at 6acbb23 (Windows (full suite)) — `many_params` stack overflow
       again, in the run before PR 82's 8M-stack fix merged —
       https://github.com/PhilipLudington/Klar/actions/runs/40099558667 (found: nightly
@@ -203,13 +213,16 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (completed 2026-10-27: every discovery loop, the test runner's included, goes
       through `discoverModules`, which stops at the first module that fails to parse)
       Reviewed: 2026-10-27 e723e687 (gaps 1, Philip 0)
-- [ ] KL-AACA Rc/Arc allocation size — Bug KL-5Z3F: `Rc.new` or `Arc.new` of a struct or enum over
+- [x] KL-AACA (done 2026-12-29) Rc/Arc allocation size — Bug KL-5Z3F: `Rc.new` or `Arc.new` of a struct or enum over
       8 bytes writes past its heap block (`emitRcNew`, `emitArcNew`,
       `src/codegen/emit.zig:12626`, `:12754`); the docs' `Expr` example aborts on Linux, and
       macOS hides the damage. Size both from the data layout. (blocks Phase 1: the tagged
       release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
       `docs/decisions/2026-12-22-rc-arc-overrun-blocks-v0.6.0.md`)
+      The alignment argument is the type's own, from the same data layout; the emitted
+      allocators ignore it today (builder's choice).
       Verified by: Bug KL-5Z3F's steps to reproduce against its Expected
+      Reviewed: 2026-12-29 8e9a381d (gaps 1, Philip 0)
 - [ ] KL-PCCF Native method-call receivers — Bugs KL-AX5R, KL-CAZP: a method on an enum literal, on a
       call result, or on an enum inside a trait-bounded generic is never called; the value is
       0, and a string one segfaults or fails to build (`emitMethodCall`,
@@ -521,7 +534,8 @@ fix lands with a failing test and stays fixed.
       (found: qa-review 2026-09-26, Bugs 15/16)
 - [ ] KL-USSW Measure Bug 45's `env_get` return type at HEAD; update its entry. (Bug 49 moved to
       the v0.6.0 cut set in Next Up, 2026-10-17.)
-- [ ] KL-KFCQ Run the Bug 7/9/10/11/12 repros from their entries; close or open each.
+- [ ] KL-KFCQ Run the Bug 9/10/11/12 repros from their entries; close or open each. (Bug 7
+      closed 2026-12-29 with Debt 34)
 
 ### Testing Strategy
 `./run-tests.sh` green with the two new suites included; each seeded trigger fails on

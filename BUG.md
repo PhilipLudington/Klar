@@ -137,11 +137,14 @@ Zig-compiled runtime shim so the C header does the mapping.
 
 ---
 
-## [ ] Bug 7: Native test runner never enforces the exit code of `process_spawn` and `tcp_basic`
+## [x] Bug 7: Native test runner never enforces the exit code of `process_spawn` and `tcp_basic`
 
-**Status:** Open
-**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
-each"; re-triaged out of Next Up 2026-10-24
+**Status:** Fixed
+
+**Fix:** a test `get_expected` does not name must exit 0 (`scripts/run-native-tests.sh`), and
+every test with another success value is named there (with Debt 34, 2026-12-29).
+
+**Test:** none — the test runner itself; `get_expected` now gives 0 for both names.
 
 **Description:** `scripts/run-native-tests.sh` decides pass/fail with `get_expected`
 (`:80-130` at HEAD `09b3b9b`), a hand-maintained `case` that falls through to
@@ -4762,9 +4765,16 @@ and exits 0; a small `u32` range is right. The interpreter is right.
 
 ---
 
-## [ ] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
+## [x] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** `emitRcNew` and `emitArcNew` go through one function, `emitRefCountedNew`
+(`src/codegen/emit.zig`), which takes the size and alignment from the module's data layout.
+That also corrects tuples and arrays, which got 8 bytes, and `bool`, which got 0.
+
+**Test:** `test/native/rc_arc_alloc_size.kl`, and the `rc_arc_alloc_lowering` check in
+`scripts/native-ir-checks.sh`, which reads the size each allocation asks for.
 
 **System:** native `Rc` and `Arc` allocation — `emitRcNew` (`src/codegen/emit.zig:12626`),
 `emitArcNew` (`:12754`)
@@ -5524,6 +5534,9 @@ is a different fault: it covers only `--interpret` and `--vm`.
 **Actual:** (2026-12-29, `015a6b5`, macOS arm64) `hello`, exit 10. The installed 0.5.0 does
 the same.
 
+With the fix, delete the `echo any` line from `get_expected` in
+`scripts/run-native-tests.sh`: its seven tests have a `void` `main` and must then exit 0.
+
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** TheNarrowWindow, 2026-12-26 (mail `void-main-exit-code`); re-run 2026-12-29.
@@ -5588,3 +5601,39 @@ on macOS; `klar test`, `doc` and the LSP were not run.
 
 **Found by:** GitHub issue 41 (Sentinel, 2026-04-20); checked 2026-12-29 (Klar mail
 `issue-41-dir-close`).
+
+---
+
+## [ ] Bug KL-ETU9: Compiling a generic struct literal leaks its mangled type name
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a leak report from the debug-built compiler only; the compiled
+program is correct.
+
+**System:** native struct literals — `emitStructLiteral` (`src/codegen/emit.zig:9726`)
+
+**Description:** For a literal whose type is generic, the function builds the mangled name
+(`G$i64`) with `toOwnedSlice` (`src/codegen/emit.zig:9747`) and never frees it. A plain
+struct's name is borrowed from the source, so only the generic case owns memory.
+
+**Steps to reproduce:**
+1. Save as `g.kl`:
+   ```klar
+   struct G#[T] { a: T }
+   fn main() -> i32 {
+       let g: G#[i64] = G#[i64] { a: 1.as#[i64] }
+       return 0
+   }
+   ```
+2. `klar build g.kl -c -o g.o` with a debug build of the compiler.
+
+**Expected:** `Compiled g.o` and no leak report.
+
+**Actual:** (2026-12-29, `84d2275`, macOS arm64) `Compiled g.o`, then
+`error(DebugAllocator): memory address … leaked`, from `emitStructLiteral`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-review on fix/bug-kl-5z3f-rc-arc-alloc-size, 2026-12-29 —
+code-reviewer-a; reproduced with the steps above.
