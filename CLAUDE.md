@@ -19,8 +19,8 @@ Zig 0.16 with an LLVM 21 backend.
 - A language change covers the parser, the checker and all three backends (native, VM,
   interpreter), with tests in `test/native/` or `test/check/`.
 - A `test/check/` file needs `// Expected: check-pass` or `// Expected: check-error <kind>` in its
-  first 5 lines, or it is skipped. A `test/native/` file needs its exit code in `get_expected` in
-  `scripts/run-native-tests.sh`, or any exit code passes; `// Expected: trap` or `build-error` in
+  first 5 lines, or it is skipped. A `test/native/` file must exit 0 to pass, unless
+  `get_expected` in `scripts/run-native-tests.sh` names another exit code; `// Expected: trap` or `build-error` in
   its first 5 lines is for one that must crash or not build.
 - Fix a bug by committing a failing test first.
 - Never push to `main`; one branch and one pull request per change.

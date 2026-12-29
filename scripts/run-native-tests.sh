@@ -21,6 +21,12 @@ HELPER_C="$TEST_DIR/ffi/helper.c"
 BUILD_DIR="$SCRIPT_DIR/build"
 mkdir -p "$BUILD_DIR"
 
+# The file tests write to /tmp. A native Windows program reads that as \tmp on the current
+# drive, which Git Bash's own /tmp is not, so make it.
+if [[ "$OS" == "Windows_NT" ]]; then
+    mkdir -p "$(cygpath -u "$(cd "$SCRIPT_DIR" && pwd -W | cut -c1-2)/tmp")"
+fi
+
 # Ensure compiler is built
 if [ ! -f "$KLAR" ]; then
     echo "Building Klar compiler first..."
@@ -90,6 +96,16 @@ is_trap_exit() {
     fi
 }
 
+# Did the test exit with what get_expected names? "any" accepts every code. "abort" is
+# SIGABRT (134) on POSIX and any non-zero exit on Windows, as for a trap.
+is_expected_exit() {
+    case "$1" in
+        any) true ;;
+        abort) if [[ "$OS" == "Windows_NT" ]]; then [ "$2" -ne 0 ]; else [ "$2" -eq 134 ]; fi ;;
+        *) [ "$2" -eq "$1" ] ;;
+    esac
+}
+
 # Check if test expects a build error (looks in first 5 lines)
 expects_build_error() {
     head -5 "$1" | grep -q "// Expected: build-error"
@@ -116,7 +132,7 @@ should_skip() {
     return 1
 }
 
-# Get expected result for a test
+# Get expected result for a test: its exit code, "abort" or "any" (is_expected_exit)
 get_expected() {
     case "$1" in
         arith) echo 50 ;;
@@ -201,7 +217,42 @@ get_expected() {
         control_flow_if) echo 0 ;;  # if/else chains take the right branch (KL-FU6U)
         control_flow_match) echo 0 ;;  # integer patterns and the _ wildcard (KL-FU6U)
         control_flow_while_loop) echo 0 ;;  # while, loop, break and continue (KL-FU6U)
-        *) echo -1 ;;  # -1 means accept any result
+        # return 42 when every check passed (Debt 34)
+        arc_drop|assoc_type_generic|assoc_type_with_bounds|bufreader_basic|bufreader_readline|\
+        bufwriter_basic|comptime_block|comptime_struct|extern_fn_basic|extern_fn_call|\
+        extern_fn_out|extern_fn_variadic|file_error|file_read_buffer|file_write|for_array|\
+        for_range|for_slice|generic_enum|generic_struct|generic_struct_method|io_generic|\
+        iter_trait_basic|list_basic|list_clone|list_drop|list_recursive_pass|list_shared_push|\
+        list_with_capacity|map_shared_insert|nested_struct_field|optional_expect|range_basic|\
+        range_inclusive|rc_drop|read_trait_basic|ref_addr|ref_self_generic|ref_self_method|\
+        result_expect|result_ok|result_unwrap_ok|self_type_impl|slice_in_struct|stdin_basic|\
+        stdout_basic|string_interp|string_shared_push|struct|struct_method|struct_order|\
+        struct_param|struct_static_method|\
+        test_assert_pass|test_block_skipped_by_build_and_run|trait_basic|trait_bounds|\
+        trait_default|trait_inheritance|trait_method_inout_bounds|trait_method_ref_bounds|\
+        trait_method_through_bounds|trait_method_with_args|write_trait_basic) echo 42 ;;
+        # return a value the source computes (Debt 34)
+        array_of_structs) echo 51 ;;
+        closure_arg) echo 30 ;;
+        closure_arg_capture) echo 50 ;;
+        closure_capture) echo 25 ;;
+        closure_map) echo 45 ;;
+        closure_multi_capture) echo 32 ;;
+        closure_return) echo 15 ;;
+        closure_return_simple) echo 15 ;;
+        closure_simple) echo 15 ;;
+        generic_enum_match) echo 100 ;;
+        link_libm) echo 2 ;;
+        result_err) echo 1 ;;
+        result_is_ok) echo 1 ;;
+        result_unwrap_err) echo 99 ;;
+        trait_multi_inherit) echo 60 ;;
+        # a failed assert or a panic ends the program through abort()
+        test_assert_eq_fail|test_assert_fail|test_panic) echo abort ;;
+        # `main` returns void, whose exit code is a leftover number until Bug KL-JD7Y is fixed
+        comptime_fn|comptime_fn_simple|comptime_param|comptime_recursive|\
+        comptime_recursive_simple|generics_basic|result_context) echo any ;;
+        *) echo 0 ;;  # every other test returns 0 when it passes (Debt 34, Bug 7)
     esac
 }
 
@@ -288,7 +339,7 @@ for f in $(find "$TEST_DIR" -name "*.kl" | sort); do
                 fi
                 FAILURES="$FAILURES\"$name: expected a trap, got exit $result\""
             fi
-        elif [ "$expected" = "-1" ] || [ $result -eq $expected ]; then
+        elif is_expected_exit "$expected" $result; then
             echo "✓ $name (exit: $result)"
             PASSED=$((PASSED + 1))
         else

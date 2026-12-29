@@ -784,9 +784,9 @@ re-verified.
 
 ---
 
-## [ ] Debt 34: The native runner accepts any exit from an unregistered test, so 84 tests' failure returns are never checked
+## [x] Debt 34: The native runner accepts any exit from an unregistered test, so 84 tests' failure returns are never checked
 
-**Status:** Open
+**Status:** Paid
 **Kind:** tooling
 **Where:** `scripts/run-native-tests.sh` `get_expected` (`*) echo -1`, ~line 192)
 **Due when:** touching `scripts/run-native-tests.sh` · before the next native test is added
@@ -805,6 +805,11 @@ fix or file as bugs any whose exit today is a failure branch.
 
 **Found by:** side-agent note on PR 68's /flow card, 2026-10-19; counted by the main session
 (static read of `test/native`), not re-run.
+**Paid:** 2026-12-29, fix/bug-kl-5z3f-rc-arc-alloc-size (due: the branch adds a native test):
+the default is exit 0, and every test with another success value is named in `get_expected`.
+Two tests were failing unseen, both wrong themselves: `hash_trait_string` subtracted two
+hashes and overflowed, and `write_trait_basic` counted a null byte that is no longer written.
+Seven tests whose `main` returns `void` accept any exit until Bug KL-JD7Y is fixed.
 
 ---
 

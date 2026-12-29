@@ -524,7 +524,8 @@ fix lands with a failing test and stays fixed.
       (found: qa-review 2026-09-26, Bugs 15/16)
 - [ ] KL-USSW Measure Bug 45's `env_get` return type at HEAD; update its entry. (Bug 49 moved to
       the v0.6.0 cut set in Next Up, 2026-10-17.)
-- [ ] KL-KFCQ Run the Bug 7/9/10/11/12 repros from their entries; close or open each.
+- [ ] KL-KFCQ Run the Bug 9/10/11/12 repros from their entries; close or open each. (Bug 7
+      closed 2026-12-29 with Debt 34)
 
 ### Testing Strategy
 `./run-tests.sh` green with the two new suites included; each seeded trigger fails on

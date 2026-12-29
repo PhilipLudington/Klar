@@ -137,11 +137,14 @@ Zig-compiled runtime shim so the C header does the mapping.
 
 ---
 
-## [ ] Bug 7: Native test runner never enforces the exit code of `process_spawn` and `tcp_basic`
+## [x] Bug 7: Native test runner never enforces the exit code of `process_spawn` and `tcp_basic`
 
-**Status:** Open
-**Deferred:** Phase 0 — "Run the Bug 7/9/10/11/12 repros from their entries; close or open
-each"; re-triaged out of Next Up 2026-10-24
+**Status:** Fixed
+
+**Fix:** a test `get_expected` does not name must exit 0 (`scripts/run-native-tests.sh`), and
+every test with another success value is named there (with Debt 34, 2026-12-29).
+
+**Test:** none — the test runner itself; `get_expected` now gives 0 for both names.
 
 **Description:** `scripts/run-native-tests.sh` decides pass/fail with `get_expected`
 (`:80-130` at HEAD `09b3b9b`), a hand-maintained `case` that falls through to
@@ -5530,6 +5533,9 @@ is a different fault: it covers only `--interpret` and `--vm`.
 
 **Actual:** (2026-12-29, `015a6b5`, macOS arm64) `hello`, exit 10. The installed 0.5.0 does
 the same.
+
+With the fix, delete the `echo any` line from `get_expected` in
+`scripts/run-native-tests.sh`: its seven tests have a `void` `main` and must then exit 0.
 
 **Verified by:** the steps above against **Expected**.
 
