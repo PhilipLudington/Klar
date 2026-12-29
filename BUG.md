@@ -5534,9 +5534,6 @@ the same.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — it takes thousands of nested brackets or signs, which no
-program a person or an AI writes has.
-
 **System:** expression parsing — `parseGroupedOrTuple`, `parsePrefix` (`src/parser.zig:947`, `:472`)
 
 **Description:** The parser calls itself once per nesting level with no limit, so deep
