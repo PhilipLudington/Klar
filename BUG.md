@@ -5527,3 +5527,34 @@ the same.
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** TheNarrowWindow, 2026-12-26 (mail `void-main-exit-code`); re-run 2026-12-29.
+
+---
+
+## [ ] Bug KL-WXR7: Deeply nested expressions crash the compiler instead of giving an error
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — it takes thousands of nested brackets or signs, which no
+program a person or an AI writes has.
+
+**System:** expression parsing — `parseGroupedOrTuple`, `parsePrefix` (`src/parser.zig:947`, `:472`)
+
+**Description:** The parser calls itself once per nesting level with no limit, so deep
+nesting runs out of stack. The fix is a maximum depth, named in the docs, past which the
+parser reports an error. The depth must also be safe for the later passes, which may
+recurse over the same tree (not tested). MCP-Klar's own parser is to use the same number
+(its closed Bug MK-T7BF), so mail it there once chosen.
+
+**Steps to reproduce:**
+1. `python3 -c "n=10000; print('fn main() -> i32 {\n    let x: i32 = '+'('*n+'1'+')'*n+'\n    return x\n}')" > nest.kl`
+2. `klar check nest.kl`. A run of unary minus signs in place of the brackets does the same.
+
+**Expected:** an error saying the expression is nested too deeply, exit 1.
+
+**Actual:** (2026-12-29, `1289f39`, macOS arm64) `Segmentation fault`, exit 134. MCP-Klar
+found the installed 0.5.0 passes 2,827 brackets and crashes at 2,897, and passes 4,022
+minus signs and crashes at 4,093.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** MCP-Klar, 2026-12-25 (mail `nesting-and-line-limits`); re-run 2026-12-29.
