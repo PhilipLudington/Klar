@@ -4,5 +4,7 @@
   Decided by Philip, not scheduled: docs/decisions/2026-12-23-later-keyword.md. (2026-12-24)
 - KL-JY8R A C backend: Klar emits C, so another C compiler (GCC above all) can optimize it. Clang is LLVM too, so it should gain little there; first compile a few benchmarks' hand-written C (PLAN.md KL-9R9J) with both and see whether GCC wins by enough. The C must keep Klar's defined overflow.
   Philip, for after v0.6.0 and the backend catch-up (PLAN.md KL-4N7D). (2026-12-29)
+- KL-GFQ8 Have agents check Klar as they write it: teach `docs/AI-GUIDE.md` the loop (write a little, `klar check --partial`, fix, `klar test`), measure whether `klar check` is fast enough to run after every edit, and give its errors a JSON form. The AI-use comparison (PLAN.md KL-Z7JH) could test whether it helps.
+  Philip's idea, from scratchpad mail `check-as-you-write`; source: Igor Kudryk's video on the Blood language. (2026-12-29)
 - KL-4YF9 A standard-library generational handle (slot index plus generation counter, so a reused slot is caught) whose lookup returns `?T`: the type system then forces the "entity may be gone" check.
   From Misc mail `generational-handle-backlog`; source: Jonathan Blow, "Why Games Use Entity IDs, Not Pointers". (2026-12-04)
