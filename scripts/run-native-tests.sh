@@ -379,7 +379,15 @@ for f in $(find "$TEST_DIR" -name "*.kl" | sort); do
 done
 
 # What an exit code cannot show is checked in the LLVM IR; new IR checks go there.
-source "$SCRIPT_DIR/scripts/native-ir-checks.sh"
+# A file that is missing or does not parse is a failure, or its checks would be skipped unseen.
+if ! source "$SCRIPT_DIR/scripts/native-ir-checks.sh"; then
+    echo "✗ native_ir_checks (scripts/native-ir-checks.sh did not load)"
+    FAILED=$((FAILED + 1))
+    if [ -n "$FAILURES" ]; then
+        FAILURES="$FAILURES,"
+    fi
+    FAILURES="$FAILURES\"native_ir_checks: scripts/native-ir-checks.sh did not load\""
+fi
 
 # Timeout branch (Debt 7): a binary that never returns must be reported as timed
 # out, not hang the job or pass. test/native/timeout_hang.kl loops forever; run it
