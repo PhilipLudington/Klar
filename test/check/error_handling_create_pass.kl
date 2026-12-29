@@ -1,0 +1,10 @@
+// Expected: check-pass
+// docs/language/error-handling.md lines 12-13, 76-77: creating optionals and Results.
+
+fn main() -> i32 {
+    let some_value: ?i32 = Some(42)
+    let no_value: ?i32 = None
+    let success: Result#[i32, string] = Ok(42)
+    let failure: Result#[i32, string] = Err("something went wrong")
+    return 0
+}

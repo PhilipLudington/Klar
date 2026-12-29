@@ -1,0 +1,9 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 7: a ?T may be absent, so it is not a T.
+
+fn main() -> i32 {
+    let opt: ?i32 = Some(1)
+    let v: i32 = opt
+    println("{v}")
+    return 0
+}
