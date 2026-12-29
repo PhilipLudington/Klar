@@ -197,6 +197,7 @@ get_expected() {
         loop_stack_temporaries) echo 0 ;;  # 200,000 loop iterations in constant stack (Bug 5)
         loop_stack_methods) echo 0 ;;  # array and string methods in a loop (Bug 5)
         cell_loop_identity) echo 0 ;;  # each Cell made in a loop keeps its own value
+        rc_arc_alloc_size) echo 0 ;;  # Rc.new and Arc.new of values over 8 bytes (Bug KL-5Z3F)
         control_flow_if) echo 0 ;;  # if/else chains take the right branch (KL-FU6U)
         control_flow_match) echo 0 ;;  # integer patterns and the _ wildcard (KL-FU6U)
         control_flow_while_loop) echo 0 ;;  # while, loop, break and continue (KL-FU6U)
@@ -416,6 +417,38 @@ else
     FAILURES="$FAILURES\"$cell_name: cell_shapes.kl did not compile to LLVM IR\""
 fi
 rm -rf "$cell_dir"
+
+# Rc/Arc allocation size (Bug KL-5Z3F): Rc.new and Arc.new store the whole value in
+# the block they allocate, so the size they ask for must be the value's own. macOS
+# rounds small blocks up and hides an overrun, so this reads the IR of
+# test/native/rc_arc_alloc_size.kl: every allocation in it, in source order, as
+# "<kind> <size> <align>".
+rcsize_name="rc_arc_alloc_lowering"
+rcsize_dir="$BUILD_DIR/klar_rcsize_ir_$$"
+mkdir -p "$rcsize_dir"
+rcsize_ir="$rcsize_dir/rc_arc_alloc_size.ll"
+( cd "$rcsize_dir" && "$KLAR" build "$TEST_DIR/rc_arc_alloc_size.kl" -c -o "$rcsize_dir/rc_arc_alloc_size.o" --emit-llvm >/dev/null 2>&1 )
+rcsize_want="rc 17 1, rc 12 4, rc 12 4, rc 24 8, rc 1 1, rc 4 4, arc 24 8, arc 12 4, arc 32 8, arc 17 1, arc 1 1"
+if [ -f "$rcsize_ir" ]; then
+    rcsize_got=$(sed -nE 's/.*call ptr @klar_(a?rc)_alloc\(i64 ([0-9]+), i64 ([0-9]+)\).*/\1 \2 \3/p' "$rcsize_ir" \
+        | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
+    rcsize_why="allocations are [$rcsize_got], expected [$rcsize_want]"
+else
+    rcsize_got=""
+    rcsize_why="rc_arc_alloc_size.kl did not compile to LLVM IR"
+fi
+if [ "$rcsize_got" = "$rcsize_want" ]; then
+    echo "✓ $rcsize_name (every block is the size of its value)"
+    PASSED=$((PASSED + 1))
+else
+    echo "✗ $rcsize_name ($rcsize_why)"
+    FAILED=$((FAILED + 1))
+    if [ -n "$FAILURES" ]; then
+        FAILURES="$FAILURES,"
+    fi
+    FAILURES="$FAILURES\"$rcsize_name: $rcsize_why\""
+fi
+rm -rf "$rcsize_dir"
 
 # Enum payload offsets (Bug 34): each element of a tuple payload is stored at its
 # aligned offset in the payload bytes. A multi-element payload cannot be read back

@@ -1,0 +1,31 @@
+// Rc.new and Arc.new of values that are not 8 bytes (Bug KL-5Z3F).
+// A block smaller than its value corrupts the heap: Linux aborts, macOS may not.
+// scripts/run-native-tests.sh (rc_arc_alloc_lowering) also reads this file's IR and
+// lists every allocation below in order; update that list when adding one here.
+
+enum Expr {
+    Number(i32),
+    Add(Rc#[Expr], Rc#[Expr]),
+}
+
+struct S { a: i32, b: i32, c: i32 }
+
+struct T { a: string, b: string, c: string }
+
+fn main() -> i32 {
+    let expr: Rc#[Expr] = Rc.new(Expr::Number(2))
+    let first: Rc#[S] = Rc.new(S { a: 0, b: 1, c: 2 })
+    let second: Rc#[S] = Rc.new(S { a: 0, b: 1, c: 2 })
+    let triple: Rc#[(i64, i64, i64)] = Rc.new((1.as#[i64], 2.as#[i64], 3.as#[i64]))
+    let flag: Rc#[bool] = Rc.new(true)
+    let number: Rc#[i32] = Rc.new(7)
+
+    let strings: Arc#[T] = Arc.new(T { a: "x", b: "y", c: "z" })
+    let shared: Arc#[S] = Arc.new(S { a: 0, b: 1, c: 2 })
+    let array: Arc#[[i64; 4]] = Arc.new([1.as#[i64], 2.as#[i64], 3.as#[i64], 4.as#[i64]])
+    let shared_expr: Arc#[Expr] = Arc.new(Expr::Number(3))
+    let shared_flag: Arc#[bool] = Arc.new(false)
+
+    println("created")
+    return 0
+}

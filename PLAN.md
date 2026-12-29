@@ -209,7 +209,10 @@ in user programs first, then checker/contract correctness, then tooling, then de
       macOS hides the damage. Size both from the data layout. (blocks Phase 1: the tagged
       release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
       `docs/decisions/2026-12-22-rc-arc-overrun-blocks-v0.6.0.md`)
+      The alignment argument is the type's own, from the same data layout; the emitted
+      allocators ignore it today (builder's choice).
       Verified by: Bug KL-5Z3F's steps to reproduce against its Expected
+      Reviewed: 2026-12-29 8e9a381d (gaps 1, Philip 0)
 - [ ] KL-PCCF Native method-call receivers — Bugs KL-AX5R, KL-CAZP: a method on an enum literal, on a
       call result, or on an enum inside a trait-bounded generic is never called; the value is
       0, and a string one segfaults or fails to build (`emitMethodCall`,
