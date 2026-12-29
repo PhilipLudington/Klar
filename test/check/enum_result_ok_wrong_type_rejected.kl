@@ -1,0 +1,8 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:141: `Ok` in a `Result#[i32, string]` holds an `i32`.
+
+fn main() -> i32 {
+    let r: Result#[i32, string] = Ok("x")
+    println("ran")
+    return 0
+}

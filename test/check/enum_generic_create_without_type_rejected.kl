@@ -1,0 +1,13 @@
+// Expected: check-error type_mismatch
+// docs/language/enums.md:106: the type parameter is specified with the enum name.
+
+enum MyOption#[T] {
+    MySome(T),
+    MyNone,
+}
+
+fn main() -> i32 {
+    let s: MyOption#[i32] = MyOption::MySome(42)
+    println("ran")
+    return 0
+}

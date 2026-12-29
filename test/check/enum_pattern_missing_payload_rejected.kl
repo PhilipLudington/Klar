@@ -1,0 +1,16 @@
+// Expected: check-error invalid_pattern
+// docs/language/enums.md:72: a pattern for a variant with data must take the payload.
+
+enum Message {
+    Number(i32),
+    Empty,
+}
+
+fn main() -> i32 {
+    let m: Message = Message::Number(42)
+    match m {
+        Message.Number => { println("number") }
+        Message.Empty => { println("empty") }
+    }
+    return 0
+}
