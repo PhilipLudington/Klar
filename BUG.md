@@ -5601,3 +5601,39 @@ on macOS; `klar test`, `doc` and the LSP were not run.
 
 **Found by:** GitHub issue 41 (Sentinel, 2026-04-20); checked 2026-12-29 (Klar mail
 `issue-41-dir-close`).
+
+---
+
+## [ ] Bug KL-ETU9: Compiling a generic struct literal leaks its mangled type name
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — a leak report from the debug-built compiler only; the compiled
+program is correct.
+
+**System:** native struct literals — `emitStructLiteral` (`src/codegen/emit.zig:9726`)
+
+**Description:** For a literal whose type is generic, the function builds the mangled name
+(`G$i64`) with `toOwnedSlice` (`src/codegen/emit.zig:9747`) and never frees it. A plain
+struct's name is borrowed from the source, so only the generic case owns memory.
+
+**Steps to reproduce:**
+1. Save as `g.kl`:
+   ```klar
+   struct G#[T] { a: T }
+   fn main() -> i32 {
+       let g: G#[i64] = G#[i64] { a: 1.as#[i64] }
+       return 0
+   }
+   ```
+2. `klar build g.kl -c -o g.o` with a debug build of the compiler.
+
+**Expected:** `Compiled g.o` and no leak report.
+
+**Actual:** (2026-12-29, `84d2275`, macOS arm64) `Compiled g.o`, then
+`error(DebugAllocator): memory address … leaked`, from `emitStructLiteral`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-review on fix/bug-kl-5z3f-rc-arc-alloc-size, 2026-12-29 —
+code-reviewer-a; reproduced with the steps above.
