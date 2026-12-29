@@ -56,7 +56,7 @@ Open entries stay there. First sweep: 2026-12-29 (Debt 12), 52 entries.
 
 **System:** codegen stack temporaries — `buildEntryBlockAlloca` and every alloca in `src/codegen/emit.zig`
 
-**Description:** `buildEntryBlockAlloca` (`src/codegen/emit.zig:491` at HEAD) exists
+**Description:** `buildEntryBlockAlloca` (`src/codegen/emit.zig`) exists
 and its comment states the reason: an `alloca` that is not in the function's entry
 block allocates fresh stack space every time it executes, the space is not reclaimed
 until the function returns, and LLVM's mem2reg only promotes entry-block allocas. The

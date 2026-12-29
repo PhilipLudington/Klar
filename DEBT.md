@@ -1116,9 +1116,11 @@ all five IR checks moved unchanged to `scripts/native-ir-checks.sh`, which the r
 
 ---
 
-## [ ] Debt 48: Bug 5's description still cites `emit.zig:491 at HEAD`
+## [x] Debt 48: Bug 5's description still cites `emit.zig:491 at HEAD`
 
-**Status:** Open
+**Status:** Paid
+**Paid:** debt/KL-98BX-archive-closed-bugs, 2026-12-29 (due: the entry moved): the description,
+now in `docs/BUG-FIXED.md`, names the function and its file with no line number.
 **Kind:** documentation
 **Where:** `BUG.md` Bug 5 `**Description:**`
 **Due when:** touching Bug 5's entry in `BUG.md`
