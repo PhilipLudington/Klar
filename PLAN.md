@@ -237,19 +237,63 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (`checkVariantPattern`, `src/checker/patterns.zig`). (blocks Phase 1: the tagged
       release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
       `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
-      Verified by: Bug KL-AUEV's steps to reproduce against its Expected
-- [ ] KL-VSFN Native range loop end — Bug KL-56AA: a `for` over an inclusive range ending at the
-      largest `i32` wraps and never ends (`emitForLoopRangeLiteral`,
+      Bug KL-WRV9 rides along (the same function): a pattern naming another enum passes check.
+      (decision: `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: both bugs' steps to reproduce against their Expected
+- [ ] KL-VSFN Native range loops — Bugs KL-56AA, KL-5DAK: a `for` over an inclusive range ending at the
+      largest `i32` wraps and never ends; `i64`, `i16` and `u8` ranges do not build, and a
+      large `u32` range is skipped silently (`emitForLoopRangeLiteral`,
       `src/codegen/emit.zig:3113`; by reading, `emitRangeNext` too). (blocks Phase 1: the
-      tagged release; Philip, 2026-12-22) (docs conformance pilot, 2026-12-22; decision:
-      `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
-      Verified by: Bug KL-56AA's steps to reproduce against its Expected
+      tagged release; Philip, 2026-12-22, for KL-56AA) (docs conformance pilot, 2026-12-22;
+      decisions: `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`,
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: both bugs' steps to reproduce against their Expected
 - [ ] KL-385A Native map loop with one variable — Bug KL-D9NH: `for entry: (K, V) in map` passes
       check, then the build stops with `UnsupportedFeature` (`emitForLoopMap`,
       `src/codegen/emit.zig:3984`). (blocks Phase 1: the tagged release; Philip, 2026-12-22)
       (docs conformance pilot, 2026-12-22; decision:
       `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-D9NH's steps to reproduce against its Expected
+- [ ] KL-G98J Missing return — Bug KL-WDUT: a function that can end without returning passes check; a
+      `Result` one then returns whatever was in memory, natively (`checkFunction`,
+      `src/checker/declarations.zig:55`). (blocks Phase 1: the tagged release; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-WDUT's steps to reproduce against its Expected
+- [ ] KL-KXU2 Reading an `Rc` — Bug KL-KFGV: `.get()` does not exist, and neither a field access nor
+      `*r` is allowed, so a value put in an `Rc` cannot be read back
+      (`src/checker/method_calls.zig:2122`). After KL-AACA. (blocks Phase 1: the tagged
+      release; decision: `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-KFGV's steps to reproduce against its Expected
+- [ ] KL-G9JE Native crash output — Bug KL-YT4V: an index out of bounds, an overflow or `!` on `None`
+      ends the program with no message and loses what it printed before (`emitTrap`,
+      `src/codegen/emit.zig:917`). The exit code is still Philip's to pick. (blocks Phase 1:
+      the tagged release; decisions:
+      `docs/decisions/2026-12-23-crash-message-and-exit-code.md`,
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-YT4V's steps to reproduce against its Expected
+- [ ] KL-7JXU Enum pattern syntax — Bugs KL-JT4F, KL-XPHR, KL-W8AW, in that order:
+      `Position(x, y)` does not parse; one name for two values passes check and prints an
+      empty line natively; `.` in a pattern becomes an error, with the docs and about 101
+      lines moved to `::` (`src/parser.zig:2118`, `:2162`; `checkVariantPattern`,
+      `src/checker/patterns.zig`). (blocks Phase 1: the tagged release; decisions:
+      `docs/decisions/2026-12-29-patterns-double-colon-confirmed.md`,
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: the three bugs' steps to reproduce against their Expected
+- [ ] KL-YAMY Nested generic calls — Bug KL-YTH3: `println("{idn(x)}")` and `idn(x).to_string()` pass
+      check, then the build stops with `InvalidAST` and no line number
+      (`src/codegen/emit.zig`). (blocks Phase 1: the tagged release; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-YTH3's steps to reproduce against its Expected
+- [ ] KL-XXVN `None` in a struct literal — Bug KL-FZTG: `U { email: None }` is refused for a `?string`
+      field (`checkStructLiteral`, `src/checker/expressions.zig`). (blocks Phase 1: the
+      tagged release; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-FZTG's steps to reproduce against its Expected
+- [ ] KL-YHYH Exit code of a void `main` — Bug KL-JD7Y: a native program whose `main` returns `void`
+      exits with a leftover number, not 0 (`src/codegen/emit.zig`). (blocks Phase 1: the
+      tagged release; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md`)
+      Verified by: Bug KL-JD7Y's steps to reproduce against its Expected
 
 **Move checking and explicit move/clone (Philip, 2026-10-18; not in the v0.6.0 cut set)**
 - [x] KL-HSDT Ownership move tracking — Bug 115: `var b: String = a` never marks `a` moved
@@ -466,7 +510,7 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
-      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
+      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip; Bugs KL-WDUT, KL-KFGV, KL-YT4V, KL-5DAK, KL-JT4F, KL-XPHR, KL-W8AW, KL-WRV9, KL-YTH3, KL-FZTG and KL-JD7Y added 2026-12-29, judged at Philip's request. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
 - [ ] KL-54DQ Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
@@ -485,6 +529,10 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       (docs/decisions/2026-10-23-bug-132-known-issue-not-cut-set.md), is fixed and stays out.
       Include Bug KL-GG8X (`klar run --vm` fails calls to `inout self` methods) though it
       is VM only (Philip, 2026-12-07; docs/decisions/2026-12-07-vm-inout-self-after-v0.6.0.md).
+      Also say in plain words that `--vm`, `--interpret` and the REPL do not yet run much
+      ordinary Klar (enums, optionals, `Result`, collections; `for` on the VM), and correct
+      docs/getting-started/installation.md:90, which says VM-only mode runs everything but
+      `klar build` (docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md).
 - [ ] KL-H39R Performance baseline: run `scripts/run-benchmarks.sh` at the cut, VM and native
       `-O2`, and record each result with the machine, OS, Zig and LLVM versions in
       `docs/benchmarks/v0.6.0.md`, so the trial's numbers have something to compare to.

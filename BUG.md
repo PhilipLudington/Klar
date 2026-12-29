@@ -4738,9 +4738,6 @@ stops. (Cause from reading the function.)
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — no crash: `i16`, `u8` and `i64` ranges fail to build, and only a
-`u32` range that crosses 2147483647 runs wrong.
-
 **System:** native range loops — `emitForLoopRangeLiteral` (`src/codegen/emit.zig:3113`)
 
 **Description:** docs/types/collections.md says ranges work with any numeric type. The
@@ -4924,8 +4921,6 @@ Bug 24 is the same complaint about `impl` blocks.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a valid program is refused with an error.
-
 **System:** struct literals — `checkStructLiteral` (`src/checker/expressions.zig`)
 
 **Description:** The field's value is checked without being told the field's type, so a
@@ -4948,8 +4943,6 @@ plain `let` is accepted.
 ## [ ] Bug KL-JT4F: A pattern cannot take apart a payload of two or more values
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — a valid program is refused with a clear parse error.
 
 **System:** enum patterns — variant pattern parsing (`src/parser.zig:2118`, `:2162`)
 
@@ -4998,12 +4991,12 @@ refused, and so is `fn f#[T](b: Box#[T])` with a `Box#[i32]`.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a documented method is missing; the error is clear.
-
 **System:** smart pointer methods — `src/checker/method_calls.zig`
 
 **Description:** docs/types/smart-pointers.md:17 and docs/language/enums.md:212 read an
-`Rc`'s value with `.get()`. The checker does not know the method for any `Rc#[T]`.
+`Rc`'s value with `.get()`. The checker does not know the method for any `Rc#[T]`. A field
+access (`r.x`) and `*r` are refused too (2026-12-29, macOS), so a value put in an `Rc`
+cannot be read back.
 
 **Steps to reproduce:**
 1. In `main`: `let rc: Rc#[i32] = Rc.new(42) ⏎ let v: i32 = rc.get() ⏎ println("{v}")`
@@ -5336,8 +5329,6 @@ the cause; not confirmed.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a missing check error, not a wrong program at runtime.
-
 **System:** enum patterns — variant pattern parsing (`src/parser.zig:2118`, `:2162`)
 
 **Description:** `Color.Red` and `Color::Red` both work in a pattern. Philip decided only
@@ -5364,8 +5355,6 @@ says the opposite, so that line, the docs' examples and about 101 pattern lines 
 ## [ ] Bug KL-WDUT: `klar check` accepts a function that can end without returning its value
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
 
 **System:** return checking — `checkFunction` (`src/checker/declarations.zig:55`)
 
@@ -5394,8 +5383,6 @@ second runs natively and returns whatever was in memory: `ok 32589` in one run.
 ## [ ] Bug KL-WRV9: A match pattern can name a different enum than the value's
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
 
 **System:** enum patterns — `checkVariantPattern` (`src/checker/patterns.zig`)
 
@@ -5442,8 +5429,6 @@ second runs natively and returns whatever was in memory: `ok 32589` in one run.
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a missing check error; not one of the three Next Up kinds.
-
 **System:** enum patterns — `checkVariantPattern` (`src/checker/patterns.zig`)
 
 **Description:** A pattern needs one name or `_` for each value in the payload
@@ -5467,8 +5452,6 @@ natively and `(10, 20)` in the interpreter; the second fails LLVM verification n
 ## [ ] Bug KL-YT4V: A crash looks different on each backend, and natively often says nothing
 
 **Status:** Open
-
-**Deferred:** after v0.6.0 — the program does stop; only the message and exit code are wrong.
 
 **System:** runtime panics — `emitTrap` (`src/codegen/emit.zig:917`), and the VM and
 interpreter error exits in `src/main.zig`
@@ -5501,8 +5484,6 @@ print nothing, not even `before` for the `!` program, exit 132; `panic("boom")` 
 
 **Status:** Open
 
-**Deferred:** after v0.6.0 — a loud build failure, and putting the call in a `let` first works.
-
 **System:** generic instantiation — generic calls nested in another expression
 (`src/codegen/emit.zig`)
 
@@ -5520,3 +5501,28 @@ passing a literal inside the interpolation.
 `Codegen error (monomorphization): InvalidAST`.
 
 **Found by:** filing the docs conformance pilot's results, 2026-12-24.
+
+---
+
+## [ ] Bug KL-JD7Y: A native program whose `main` returns `void` exits with a leftover number, not 0
+
+**Status:** Open
+
+**System:** native entry point — `main`'s return value (`src/codegen/emit.zig`)
+
+**Description:** `fn main() -> void` runs correctly, but its exit code is not set, so a
+script that checks it reads a normal run as a failure. The cause is not looked into. Bug 50
+is a different fault: it covers only `--interpret` and `--vm`.
+
+**Steps to reproduce:**
+1. `fn main() -> void { ⏎ println("hello") ⏎ }`
+2. `klar build` it, run the result and print its exit code. `klar run` gives the same code.
+
+**Expected:** `hello`, exit 0.
+
+**Actual:** (2026-12-29, `015a6b5`, macOS arm64) `hello`, exit 10. The installed 0.5.0 does
+the same.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** TheNarrowWindow, 2026-12-26 (mail `void-main-exit-code`); re-run 2026-12-29.
