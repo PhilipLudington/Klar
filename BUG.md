@@ -5558,3 +5558,36 @@ minus signs and crashes at 4,093.
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** MCP-Klar, 2026-12-25 (mail `nesting-and-line-limits`); re-run 2026-12-29.
+
+---
+
+## [ ] Bug KL-K3NH: `Dir.close()` does nothing, so a folder a command opens stays open until it exits
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — at most a handle or two per command, released at exit.
+
+**System:** platform layer — `Dir.close` (`src/compat.zig:499`)
+
+**Description:** The function is empty, so a folder opened with `openDir()` is never
+closed. GitHub issue 41 says large folder scans can therefore fail with "too many open
+files"; that was not reproduced. By reading, the walker closes every subfolder itself
+(`closeDirHandle` in `Walker.next`), so only the top folder each command opens leaks. The
+callers are `src/main.zig:4298`, `:4974`, `:6850`, `:6858`, `:7011`, `:7169` and
+`src/meta_query.zig:225`. The fix closes the handle unless it is the current-folder
+handle, on POSIX and Windows.
+
+**Steps to reproduce:**
+1. In a Zig test, open a folder with `compat.cwd().openDir`, call `close()` on it, then
+   call `std.c.fcntl` with `F_GETFD` on its handle.
+
+**Expected:** the handle is closed, so the call fails with `EBADF`.
+
+**Actual:** (2026-12-29, `112997a`, from reading; the test was not written) `close()`
+leaves the handle open. `klar fmt --check` on 100 subfolders with `ulimit -n 40` exits 0
+on macOS; `klar test`, `doc` and the LSP were not run.
+
+**Verified by:** the step above against **Expected**.
+
+**Found by:** GitHub issue 41 (Sentinel, 2026-04-20); checked 2026-12-29 (Klar mail
+`issue-41-dir-close`).
