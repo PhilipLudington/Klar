@@ -203,7 +203,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       (completed 2026-10-27: every discovery loop, the test runner's included, goes
       through `discoverModules`, which stops at the first module that fails to parse)
       Reviewed: 2026-10-27 e723e687 (gaps 1, Philip 0)
-- [ ] KL-AACA Rc/Arc allocation size — Bug KL-5Z3F: `Rc.new` or `Arc.new` of a struct or enum over
+- [x] KL-AACA (done 2026-12-29) Rc/Arc allocation size — Bug KL-5Z3F: `Rc.new` or `Arc.new` of a struct or enum over
       8 bytes writes past its heap block (`emitRcNew`, `emitArcNew`,
       `src/codegen/emit.zig:12626`, `:12754`); the docs' `Expr` example aborts on Linux, and
       macOS hides the damage. Size both from the data layout. (blocks Phase 1: the tagged

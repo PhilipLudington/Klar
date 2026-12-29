@@ -4762,9 +4762,16 @@ and exits 0; a small `u32` range is right. The interpreter is right.
 
 ---
 
-## [ ] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
+## [x] Bug KL-5Z3F: `Rc.new` and `Arc.new` of a struct or enum over 8 bytes corrupt the heap
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** `emitRcNew` and `emitArcNew` go through one function, `emitRefCountedNew`
+(`src/codegen/emit.zig`), which takes the size and alignment from the module's data layout.
+That also corrects tuples and arrays, which got 8 bytes, and `bool`, which got 0.
+
+**Test:** `test/native/rc_arc_alloc_size.kl`, and the `rc_arc_alloc_lowering` check in
+`scripts/run-native-tests.sh`, which reads the size each allocation asks for.
 
 **System:** native `Rc` and `Arc` allocation — `emitRcNew` (`src/codegen/emit.zig:12626`),
 `emitArcNew` (`:12754`)

@@ -12624,6 +12624,12 @@ pub const Emitter = struct {
 
     /// Emit Rc.new(value) - allocates an Rc and stores the value.
     fn emitRcNew(self: *Emitter, method: *ast.MethodCall) EmitError!llvm.ValueRef {
+        return self.emitRefCountedNew(method, .rc);
+    }
+
+    /// The one path for Rc.new and Arc.new: allocate a block the size of the value,
+    /// store the value in it, and return the pointer that represents the Rc or Arc.
+    fn emitRefCountedNew(self: *Emitter, method: *ast.MethodCall, kind: enum { rc, arc }) EmitError!llvm.ValueRef {
         if (method.args.len != 1) {
             return EmitError.InvalidAST;
         }
@@ -12632,36 +12638,33 @@ pub const Emitter = struct {
         const value = try self.emitExpr(method.args[0]);
         const value_type = llvm.typeOf(value);
 
-        // Declare the runtime function if not already
-        const rc_alloc_fn = self.getOrDeclareRcAlloc();
-
-        // Call klar_rc_alloc(value_size, value_align)
-        // For now, use sizeof based on type kind
-        const value_size: u64 = switch (llvm.getTypeKind(value_type)) {
-            llvm.c.LLVMIntegerTypeKind => @as(u64, llvm.c.LLVMGetIntTypeWidth(value_type)) / 8,
-            llvm.c.LLVMFloatTypeKind => 4,
-            llvm.c.LLVMDoubleTypeKind => 8,
-            llvm.c.LLVMPointerTypeKind => 8, // Assume 64-bit pointers
-            else => 8, // Default to 8 bytes
+        const alloc_fn = switch (kind) {
+            .rc => self.getOrDeclareRcAlloc(),
+            .arc => self.getOrDeclareArcAlloc(),
         };
-        const value_align: u64 = value_size; // Assume natural alignment
 
+        // The store below writes the whole value, so the block must be its real size.
+        const data_layout = llvm.c.LLVMGetModuleDataLayout(self.module.ref);
+        const value_size = llvm.sizeOfType(data_layout, value_type);
+        const value_align = llvm.abiAlignOfType(data_layout, value_type);
+
+        // Call klar_rc_alloc / klar_arc_alloc(value_size, value_align)
         var args = [_]llvm.ValueRef{
             llvm.Const.int64(self.ctx, @intCast(value_size)),
             llvm.Const.int64(self.ctx, @intCast(value_align)),
         };
-        const fn_type = llvm.c.LLVMGlobalGetValueType(rc_alloc_fn);
         const ptr = self.builder.buildCall(
-            fn_type,
-            rc_alloc_fn,
+            llvm.c.LLVMGlobalGetValueType(alloc_fn),
+            alloc_fn,
             &args,
-            "rc.alloc",
+            switch (kind) {
+                .rc => "rc.alloc",
+                .arc => "arc.alloc",
+            },
         );
 
         // Store the value at the returned pointer (opaque pointer in LLVM 15+)
         _ = self.builder.buildStore(value, ptr);
-
-        // Return the pointer (Rc#[T] is represented as a pointer)
         return ptr;
     }
 
@@ -12752,44 +12755,7 @@ pub const Emitter = struct {
 
     /// Emit Arc.new(value) - allocates an Arc with atomic reference counts.
     fn emitArcNew(self: *Emitter, method: *ast.MethodCall) EmitError!llvm.ValueRef {
-        if (method.args.len != 1) {
-            return EmitError.InvalidAST;
-        }
-
-        // Emit the value to be wrapped
-        const value = try self.emitExpr(method.args[0]);
-        const value_type = llvm.typeOf(value);
-
-        // Declare the Arc runtime function if not already
-        const arc_alloc_fn = self.getOrDeclareArcAlloc();
-
-        // Calculate value size based on type
-        const value_size: u64 = switch (llvm.getTypeKind(value_type)) {
-            llvm.c.LLVMIntegerTypeKind => @as(u64, llvm.c.LLVMGetIntTypeWidth(value_type)) / 8,
-            llvm.c.LLVMFloatTypeKind => 4,
-            llvm.c.LLVMDoubleTypeKind => 8,
-            llvm.c.LLVMPointerTypeKind => 8, // Assume 64-bit pointers
-            else => 8, // Default to 8 bytes
-        };
-        const value_align: u64 = value_size; // Assume natural alignment
-
-        var args = [_]llvm.ValueRef{
-            llvm.Const.int64(self.ctx, @intCast(value_size)),
-            llvm.Const.int64(self.ctx, @intCast(value_align)),
-        };
-        const fn_type = llvm.c.LLVMGlobalGetValueType(arc_alloc_fn);
-        const ptr = self.builder.buildCall(
-            fn_type,
-            arc_alloc_fn,
-            &args,
-            "arc.alloc",
-        );
-
-        // Store the value at the returned pointer
-        _ = self.builder.buildStore(value, ptr);
-
-        // Return the pointer (Arc#[T] is represented as a pointer)
-        return ptr;
+        return self.emitRefCountedNew(method, .arc);
     }
 
     /// Emit arc.clone() - atomically increments reference count.
