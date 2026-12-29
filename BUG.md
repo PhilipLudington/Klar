@@ -2910,6 +2910,32 @@ verification: "Call parameter type does not match function signature!".
 
 ---
 
+## [ ] Bug KL-SMC6: A method on a generic enum passes `klar check` and fails native build
+
+**Status:** Open
+
+**System:** generic enum methods — `declareImplMethods` (`src/codegen/emit.zig:1919`),
+`checkMethodCallImpl`'s enum branch (`src/checker/checker.zig:4527`)
+
+**Description:** The checker resolves the call but records no concrete copy of the method for
+the enum's type arguments, as it does for a generic struct, so codegen has no function to call.
+
+**Steps to reproduce:**
+1. `enum MyOption#[T] { MySome(T), MyNone }`, `impl#[T] MyOption#[T] { fn is_some(self: MyOption#[T]) -> bool { … } }`,
+   `main`: `let m: MyOption#[i32] = MyOption#[i32]::MySome(1) ⏎ if m.is_some() { println("yes") }`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `yes` (docs/language/generics.md § Methods on Generic Enums; its `impl
+MyOption#[T]` without `impl#[T]` is refused by check, "undefined type 'T'").
+
+**Actual:** (2026-12-29, `816f459`) "Codegen error: InvalidAST", with no line number.
+
+**Verified by:** the steps above against Expected.
+
+**Found by:** the plan review of KL-PCCF, 2026-12-29; reproduced the same day.
+
+---
+
 ## [ ] Bug KL-D9NH: A map loop with one tuple variable passes `klar check` and fails native build
 
 **Status:** Open

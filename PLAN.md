@@ -237,7 +237,19 @@ in user programs first, then checker/contract correctness, then tooling, then de
       `src/codegen/emit.zig:11029`). (blocks Phase 1: the tagged release; Philip,
       2026-12-22) (docs conformance pilot, 2026-12-22; decision:
       `docs/decisions/2026-12-22-native-sweep-bugs-block-v0.6.0.md`)
+      Every receiver the checker accepts is fixed, not only the three named: a field, an
+      index, parentheses and `!` reach the same lookup and give the same 0 (rule: BUG.md
+      § Bug KL-AX5R, "no page limits the receiver")
+      So are a loop variable, a match binding and a local of type `T` in a generic body,
+      whose type name codegen does not know (rule: docs/language/generics.md § the
+      `sum_all` example, which calls a trait method on a `T` loop variable)
+      Methods on a generic enum are out: on a plain variable they already stop the build,
+      because their bodies are never compiled, another cause; filed as Bug KL-SMC6
+      (code: `src/codegen/emit.zig:1919`)
+      A call whose method cannot be found stops the build with `InvalidAST`, as a missing
+      method function does today, instead of giving 0 (code: `src/codegen/emit.zig:12525`)
       Verified by: both bugs' steps to reproduce against their Expected
+      Reviewed: 2026-12-29 fd92d5d3 (gaps 4, Philip 0)
 - [ ] KL-9QDB Generic enum payload type in a match arm — Bug KL-AUEV: the payload stays type `T`, so
       printing it segfaults natively and using it as an `i32` is refused
       (`checkVariantPattern`, `src/checker/patterns.zig`). (blocks Phase 1: the tagged
@@ -306,6 +318,12 @@ in user programs first, then checker/contract correctness, then tooling, then de
       `src/parser.zig:947`, `:472`). (blocks Phase 1: the tagged release; Philip,
       2026-12-29; decision: `docs/decisions/2026-12-29-nesting-crash-blocks-v0.6.0.md`)
       Verified by: Bug KL-WXR7's steps to reproduce against its Expected
+- [ ] KL-WV2C Generic enum methods — Bug KL-SMC6: calling a method on a generic enum passes check,
+      then the build stops with `InvalidAST`; the method is never compiled for the enum's type
+      arguments (`declareImplMethods`, `src/codegen/emit.zig:1919`). (blocks Phase 1: the
+      tagged release, by the test "passes check, then fails to build"; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      Verified by: Bug KL-SMC6's steps to reproduce against its Expected
 
 **Docs checks (Philip, 2026-12-29: after the 13 lines above that block v0.6.0)**
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)

@@ -1,0 +1,120 @@
+// Bug KL-AX5R: a method is called whatever expression its receiver is, not only a variable.
+// Each check exits with its own code, so a failure names the receiver form.
+
+enum C { R, G }
+
+impl C {
+    fn code(self: C) -> i32 {
+        var n: i32 = 41
+        match self {
+            C::R => { n = 41 }
+            C::G => { n = 42 }
+        }
+        return n
+    }
+
+    fn name(self: C) -> string {
+        var s: string = "red"
+        match self {
+            C::R => { s = "red" }
+            C::G => { s = "green" }
+        }
+        return s
+    }
+
+    fn owned(self: C) -> String {
+        let s: string = self.name()
+        return s.to_string()
+    }
+
+    fn flip(self: C) -> C {
+        var c: C = C::R
+        match self {
+            C::R => { c = C::G }
+            C::G => { c = C::R }
+        }
+        return c
+    }
+}
+
+struct S { v: i32 }
+
+impl S {
+    fn code(self: S) -> i32 {
+        return self.v
+    }
+
+    fn peek(self: ref S) -> i32 {
+        return self.v
+    }
+
+    fn next(self: S) -> S {
+        return S { v: self.v + 1 }
+    }
+}
+
+struct Car { c: C, s: S }
+
+fn mk() -> C {
+    return C::G
+}
+
+fn mks() -> S {
+    return S { v: 42 }
+}
+
+fn main() -> i32 {
+    // Enum literal and call result
+    if C::G.code() != 42 { return 1 }
+    if mk().code() != 42 { return 2 }
+    if mks().code() != 42 { return 3 }
+    if mks().peek() != 42 { return 4 }
+
+    // The string forms crashed
+    let lit: string = C::G.name()
+    if lit != "green" { return 5 }
+    let made: string = mk().name()
+    if made != "green" { return 6 }
+    let text: string = "{mk().name()} {C::R.name()}"
+    if text != "green red" { return 7 }
+    let own: String = mk().owned()
+    if own.len() != 5 { return 8 }
+
+    // Chains
+    let c: C = C::G
+    if c.flip().flip().code() != 42 { return 9 }
+    if mks().next().next().code() != 44 { return 10 }
+
+    // Parentheses, fields, elements, unwrap
+    if (mk()).code() != 42 { return 11 }
+    let k: Car = Car { c: C::G, s: S { v: 42 } }
+    if k.c.code() != 42 { return 12 }
+    if k.s.code() != 42 { return 13 }
+    let cs: [C; 2] = [C::R, C::G]
+    if cs[1].code() != 42 { return 14 }
+    let ss: [S; 2] = [S { v: 1 }, S { v: 42 }]
+    if ss[1].code() != 42 { return 15 }
+    let some_c: ?C = Some(C::G)
+    if some_c!.code() != 42 { return 16 }
+
+    // Variables whose type name codegen did not keep
+    var sum: i32 = 0
+    for one: C in cs { sum = sum + one.code() }
+    if sum != 83 { return 17 }
+    sum = 0
+    for one: S in ss { sum = sum + one.code() }
+    if sum != 43 { return 18 }
+    var list: List#[C] = List.new#[C]()
+    list.push(C::G)
+    for one: C in list { sum = one.code() }
+    if sum != 42 { return 19 }
+    if list[0].code() != 42 { return 20 }
+    sum = 0
+    match some_c {
+        Some(inner) => { sum = inner.code() }
+        None => { sum = 0 }
+    }
+    if sum != 42 { return 21 }
+
+    return 0
+}

@@ -1,0 +1,85 @@
+// Bug KL-CAZP: a trait method called on an enum inside a trait-bounded generic function.
+// Also a local and a loop variable of the type parameter, for an enum and a struct.
+
+trait Describable {
+    fn code(self: Self) -> i32
+    fn name(self: Self) -> string
+}
+
+enum Color { Red, Green }
+
+impl Color: Describable {
+    fn code(self: Color) -> i32 {
+        var n: i32 = 1
+        match self {
+            Color::Red => { n = 1 }
+            Color::Green => { n = 2 }
+        }
+        return n
+    }
+
+    fn name(self: Color) -> string {
+        var s: string = "red"
+        match self {
+            Color::Red => { s = "red" }
+            Color::Green => { s = "green" }
+        }
+        return s
+    }
+}
+
+struct Point { x: i32 }
+
+impl Point: Describable {
+    fn code(self: Point) -> i32 { return self.x }
+    fn name(self: Point) -> string { return "point" }
+}
+
+fn get#[T: Describable](x: T) -> i32 {
+    return x.code()
+}
+
+fn label#[T: Describable](x: T) -> string {
+    return x.name()
+}
+
+fn by_ref#[T: Describable](x: ref T) -> i32 {
+    return x.code()
+}
+
+fn through_local#[T: Describable](x: T) -> i32 {
+    let y: T = x
+    return y.code()
+}
+
+fn total#[T: Describable](xs: List#[T]) -> i32 {
+    var n: i32 = 0
+    for x: T in xs {
+        n = n + x.code()
+    }
+    return n
+}
+
+fn main() -> i32 {
+    let g: Color = Color::Green
+    let p: Point = Point { x: 40 }
+
+    if get(g) != 2 { return 1 }
+    let s: string = label(g)
+    if s != "green" { return 2 }
+    if get(p) != 40 { return 3 }
+    if by_ref(ref g) != 2 { return 4 }
+    if through_local(g) != 2 { return 5 }
+    if through_local(p) != 40 { return 6 }
+
+    var colors: List#[Color] = List.new#[Color]()
+    colors.push(Color::Red)
+    colors.push(Color::Green)
+    if total(colors) != 3 { return 7 }
+    var points: List#[Point] = List.new#[Point]()
+    points.push(Point { x: 40 })
+    points.push(Point { x: 2 })
+    if total(points) != 42 { return 8 }
+
+    return 0
+}

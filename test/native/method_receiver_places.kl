@@ -1,0 +1,57 @@
+// Bug KL-AX5R: a method taking `inout self`, called on a field or an element, changes the
+// original and not a copy, and evaluates the receiver once.
+
+struct S { v: i32 }
+
+impl S {
+    fn bump(self: inout S) -> i32 {
+        self.v = self.v + 1
+        return self.v
+    }
+}
+
+struct Car { s: S, id: i32 }
+struct Lot { car: Car }
+
+struct Count { n: i32 }
+
+fn pick(count: inout Count) -> i32 {
+    count.n = count.n + 1
+    return 0
+}
+
+fn bump_field(k: inout Car) -> i32 {
+    return k.s.bump()
+}
+
+fn main() -> i32 {
+    var k: Car = Car { s: S { v: 41 }, id: 7 }
+    if k.s.bump() != 42 { return 1 }
+    if k.s.v != 42 { return 2 }
+    if k.id != 7 { return 3 }
+
+    var lot: Lot = Lot { car: Car { s: S { v: 1 }, id: 7 } }
+    if lot.car.s.bump() != 2 { return 4 }
+    if lot.car.s.v != 2 { return 5 }
+
+    var a: [S; 2] = [S { v: 1 }, S { v: 41 }]
+    if a[1].bump() != 42 { return 6 }
+    if a[1].v != 42 { return 7 }
+    if a[0].v != 1 { return 8 }
+
+    var list: List#[S] = List.new#[S]()
+    list.push(S { v: 1 })
+    list.push(S { v: 41 })
+    if list[1].bump() != 42 { return 9 }
+    let after: S = list[1]
+    if after.v != 42 { return 10 }
+
+    if bump_field(ref k) != 43 { return 11 }
+    if k.s.v != 43 { return 12 }
+
+    var count: Count = Count { n: 0 }
+    if a[pick(ref count)].bump() != 2 { return 13 }
+    if count.n != 1 { return 14 }
+
+    return 0
+}
