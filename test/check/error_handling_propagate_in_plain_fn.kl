@@ -1,0 +1,11 @@
+// Expected: check-error type_mismatch
+// docs/language/error-handling.md line 147: ? returns the error, so the function must return a Result.
+
+fn get() -> Result#[i32, string] {
+    return Err("bad")
+}
+fn main() -> i32 {
+    let v: i32 = get()?
+    println("{v}")
+    return 0
+}

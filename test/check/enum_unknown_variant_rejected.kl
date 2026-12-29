@@ -1,0 +1,14 @@
+// Expected: check-error undefined_variant
+// docs/language/enums.md:3: an enum has a fixed set of variants, so an unknown one is refused.
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+fn main() -> i32 {
+    let c: Color = Color::Purple
+    println("ran")
+    return 0
+}

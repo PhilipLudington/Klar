@@ -1,0 +1,18 @@
+// Expected: check-error undefined_method
+// docs/language/enums.md:19: variants are created with `::`, so `Message.Number(42)` is refused.
+
+enum Message {
+    Text(string),
+    Number(i32),
+    Position(i32, i32),
+    Empty,
+}
+
+fn main() -> i32 {
+    let m: Message = Message.Number(42)
+    match m {
+        Message.Number(n) => { println("{n}") }
+        _ => { println("other") }
+    }
+    return 0
+}

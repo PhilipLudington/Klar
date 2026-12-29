@@ -1,0 +1,8 @@
+// docs/language/error-handling.md lines 39-41: ! on None panics.
+// Expected: trap
+
+fn main() -> i32 {
+    let empty: ?i32 = None
+    let bad: i32 = empty!
+    return 0
+}
