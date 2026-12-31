@@ -2867,7 +2867,9 @@ interpreter prints `42`); step 3 is refused: "expected i32, got T".
 field or element itself (`emitPlace`). A call whose method is not found stops the build with
 `InvalidAST` instead of giving 0.
 
-**Test:** `test/native/method_receivers.kl`, `test/native/method_receiver_places.kl`.
+**Test:** `test/native/method_receivers.kl`, `test/native/method_receiver_places.kl`; added
+with the fix, `test/native/method_receiver_builtins.kl` and
+`test/native/method_not_found_build_error.kl`.
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
@@ -3768,6 +3770,31 @@ its text. The VM and the interpreter print the text for both.
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** probes for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-KJ34: `strong_count()` on an `Rc` passes `klar check` and fails native build
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the build stops with an error, and a program needs the count only
+to inspect its own memory use
+
+**System:** native `Rc` and `Arc` methods — `emitMethodCall` (`src/codegen/emit.zig`)
+
+**Description:** The checker accepts `strong_count()` and `weak_count()` on reference-counted
+values, and `emit.zig` names neither. Before Bug KL-AX5R's fix the call gave 0.
+
+**Steps to reproduce:**
+1. `main`: `let r: Rc#[i32] = Rc.new(5) ⏎ return r.strong_count().as#[i32]`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** exit 1, the count of one reference.
+
+**Actual:** (2026-12-31) `Codegen error: InvalidAST`.
+
+**Verified by:** a run that prints the count, `1`, since a failed build exits 1 too.
+
+**Found by:** the not-found test for Bug KL-AX5R, 2026-12-31.
 
 ---
 
