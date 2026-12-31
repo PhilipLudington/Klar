@@ -24,6 +24,11 @@ phase tasks. Bug fixes follow `~/.claude/rules/bug-format.md` § Fixing a bug: t
 test is committed first and seen failing, then the fix. Order: wrong results and crashes
 in user programs first, then checker/contract correctness, then tooling, then debt.
 
+- [ ] KL-M8B6 Debt 67 — `stdlib/yaml.kl` and `stdlib/toml.kl` are past the file-size limit: split
+      each into its parser and its stringify and accessor halves. (due: touching
+      `stdlib/toml.kl`; not paid with KL-PCCF because it opens with an unsettled decision, which
+      module a program that imports `stdlib.toml` gets each half from)
+      Verified by: the module tests `toml`, `yaml` and `integration`, unchanged
 - [x] KL-98BX (done 2026-12-29) Debt 12 — `BUG.md` is over the 2000-line navigation ceiling: move its closed
       (`## [x]`) entries, about 2000 of its 5600 lines, word for word to `docs/BUG-FIXED.md`
       (rule: bug-format.md § Formatting Rules), not the path the entry names, and name the
@@ -231,7 +236,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       allocators ignore it today (builder's choice).
       Verified by: Bug KL-5Z3F's steps to reproduce against its Expected
       Reviewed: 2026-12-29 8e9a381d (gaps 1, Philip 0)
-- [ ] KL-PCCF Native method-call receivers — Bugs KL-AX5R, KL-CAZP: a method on an enum literal, on a
+- [x] KL-PCCF (done 2026-12-31) Native method-call receivers — Bugs KL-AX5R, KL-CAZP: a method on an enum literal, on a
       call result, or on an enum inside a trait-bounded generic is never called; the value is
       0, and a string one segfaults or fails to build (`emitMethodCall`,
       `src/codegen/emit.zig:11029`). (blocks Phase 1: the tagged release; Philip,
@@ -326,6 +331,11 @@ in user programs first, then checker/contract correctness, then tooling, then de
       tagged release, by the test "passes check, then fails to build"; decision:
       `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
       Verified by: Bug KL-SMC6's steps to reproduce against its Expected
+- [ ] KL-32JK Native `String` interpolation — Bug KL-78BJ: `"{s}"` with a `String` prints a memory
+      address, silently (`src/codegen/emit.zig`). (blocks Phase 1: the tagged release, by the
+      test "silently does the wrong thing"; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      Verified by: Bug KL-78BJ's steps to reproduce against its Expected
 
 **Docs checks (Philip, 2026-12-29: after the 13 lines above that block v0.6.0)**
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)

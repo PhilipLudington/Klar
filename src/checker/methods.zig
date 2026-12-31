@@ -49,6 +49,13 @@ pub fn lookupStructMethod(tc: anytype, struct_name: []const u8, method_name: []c
     return null;
 }
 
+/// Record a type the checker found on the call, for codegen. The first record stands:
+/// codegen checks expressions again after the scopes are gone, when a local's name finds
+/// nothing or something else.
+pub fn recordType(slot: *?Type, found: Type) void {
+    if (slot.* == null and found != .unknown) slot.* = found;
+}
+
 // ============================================================================
 // Method Monomorphization
 // ============================================================================

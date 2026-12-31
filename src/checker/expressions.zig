@@ -19,6 +19,7 @@ const CheckError = checker_mod.CheckError;
 const comptime_eval = @import("comptime_eval.zig");
 const builtins_check = @import("builtins_check.zig");
 const statements = @import("statements.zig");
+const methods = @import("methods.zig");
 
 // ============================================================================
 // Type Conversion Utilities
@@ -1244,5 +1245,7 @@ pub fn checkCall(tc: anytype, call: *ast.Call) Type {
 }
 
 pub fn checkMethodCall(tc: anytype, method: *ast.MethodCall) Type {
-    return tc.checkMethodCallImpl(method);
+    const result = tc.checkMethodCallImpl(method);
+    methods.recordType(&method.result_type, result);
+    return result;
 }

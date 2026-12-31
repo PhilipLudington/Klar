@@ -215,9 +215,11 @@ pub const Emitter = struct {
 
     /// Current function's return type as Klar type (for expected_type in returns).
     current_return_klar_type: ?types.Type,
-    /// The type arguments of the monomorphized function being emitted, by type parameter
-    /// name, so a type expression naming `T` in its body lowers to the concrete type.
+    /// The type arguments of the monomorphized function or method being emitted, by type
+    /// parameter, so `T` in its body is the concrete type (`monoTypeArg`). A function's
+    /// parameters are its own; a method's are its generic impl's.
     mono_type_params: []const ast.TypeParam,
+    mono_impl_params: []const types.TypeVar,
     mono_type_args: []const types.Type,
     /// True when emitting body of an async function declaration.
     current_function_is_async: bool,
@@ -232,6 +234,8 @@ pub const Emitter = struct {
 
     /// Cache of allocated mangled struct names (for cleanup).
     mangled_struct_names: std.ArrayListUnmanaged([]const u8),
+    /// Method function names `findUserMethod` built, each owned as its key.
+    method_fn_names: std.StringHashMapUnmanaged([:0]const u8),
 
     /// Heap-allocated type objects from resolveTypeExprDirect (for cleanup).
     resolved_type_allocs: std.ArrayListUnmanaged(ResolvedTypeAlloc),
@@ -493,11 +497,13 @@ pub const Emitter = struct {
             .expected_type = null,
             .current_return_klar_type = null,
             .mono_type_params = &.{},
+            .mono_impl_params = &.{},
             .mono_type_args = &.{},
             .current_function_is_async = false,
             .skip_main = false,
             .mangled_enum_names = .empty,
             .mangled_struct_names = .empty,
+            .method_fn_names = .empty,
             .resolved_type_allocs = .empty,
             .current_sret_ptr = null,
             .sret_attr_kind = null,
@@ -739,6 +745,9 @@ pub const Emitter = struct {
             self.allocator.free(name);
         }
         self.mangled_struct_names.deinit(self.allocator);
+        var method_names = self.method_fn_names.valueIterator();
+        while (method_names.next()) |name| self.allocator.free(name.*);
+        self.method_fn_names.deinit(self.allocator);
         // Free heap-allocated type objects from resolveTypeExprDirect
         for (self.resolved_type_allocs.items) |alloc| {
             switch (alloc) {
@@ -3725,8 +3734,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .slice) {
                 const slice_val = try self.emitExpr(expr);
                 return SliceInfo{
@@ -3760,8 +3768,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .list) {
                 // Emit the expression and hope it's an alloca
                 const list_val = try self.emitExpr(expr);
@@ -3927,8 +3934,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .set) {
                 // Emit the expression and hope it's an alloca
                 const set_val = try self.emitExpr(expr);
@@ -3965,8 +3971,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .map) {
                 // Emit the expression and hope it's an alloca
                 const map_val = try self.emitExpr(expr);
@@ -5236,8 +5241,7 @@ pub const Emitter = struct {
                     // Element type: ask the type checker; default to i32.
                     var element_llvm_type = llvm.Types.int32(self.ctx);
                     if (self.type_checker) |tc| {
-                        const tc_mut = @constCast(tc);
-                        const obj_klar_type = tc_mut.checkExpr(idx.object);
+                        const obj_klar_type = self.exprKlarType(tc, idx.object);
                         if (obj_klar_type == .slice) {
                             element_llvm_type = self.typeToLLVM(obj_klar_type.slice.element);
                         }
@@ -6609,8 +6613,7 @@ pub const Emitter = struct {
             }
             // Fall back to type checker (may not work if scope changed)
             if (self.type_checker) |tc| {
-                const tc_mut = @constCast(tc);
-                const t = tc_mut.checkExpr(match_stmt.subject);
+                const t = self.exprKlarType(tc, match_stmt.subject);
                 if (t != .unknown and t != .error_type) break :blk t;
             }
             break :blk null;
@@ -7393,14 +7396,21 @@ pub const Emitter = struct {
         return llvm.Types.struct_(self.ctx, &types_arr, false);
     }
 
+    /// The concrete type a generic parameter stands for in the body being emitted.
+    fn monoTypeArg(self: *Emitter, name: []const u8) ?types.Type {
+        for (self.mono_type_params, 0..) |tp, i| {
+            if (i < self.mono_type_args.len and std.mem.eql(u8, tp.name, name)) return self.mono_type_args[i];
+        }
+        for (self.mono_impl_params, 0..) |tp, i| {
+            if (i < self.mono_type_args.len and std.mem.eql(u8, tp.name, name)) return self.mono_type_args[i];
+        }
+        return null;
+    }
+
     fn namedTypeToLLVM(self: *Emitter, name: []const u8) llvm.TypeRef {
         // A generic parameter inside a monomorphized body is its concrete type, not the
         // `i32` default below.
-        for (self.mono_type_params, 0..) |tp, i| {
-            if (i < self.mono_type_args.len and std.mem.eql(u8, tp.name, name)) {
-                return self.typeToLLVM(self.mono_type_args[i]);
-            }
-        }
+        if (self.monoTypeArg(name)) |concrete| return self.typeToLLVM(concrete);
         // Map Klar type names to LLVM types
         if (std.mem.eql(u8, name, "i8")) return llvm.Types.int8(self.ctx);
         if (std.mem.eql(u8, name, "i16")) return llvm.Types.int16(self.ctx);
@@ -7799,8 +7809,7 @@ pub const Emitter = struct {
             if (channelInfoOfType(ty)) |ci| return ci;
         }
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            return channelInfoOfType(tc_mut.checkExpr(expr));
+            return channelInfoOfType(self.exprKlarType(tc, expr));
         }
         return null;
     }
@@ -8258,6 +8267,13 @@ pub const Emitter = struct {
                 return operand_type;
             },
             .method_call => |m| {
+                // A user method's declared return type, before any builtin of the same name
+                if (self.findUserMethod(m)) |found| {
+                    if (self.module.getNamedFunction(found.fn_name)) |func| {
+                        return llvm.getReturnType(llvm.getGlobalValueType(func));
+                    }
+                }
+
                 // Check for special Rc, Arc, Cell, and List methods that return pointers
                 if (m.object == .identifier) {
                     const obj_name = m.object.identifier.name;
@@ -8700,26 +8716,8 @@ pub const Emitter = struct {
                 }
                 // Cell methods: get(), replace(), set()
                 // Only applies when object has inner_type (indicating it's a Cell)
-                // First check if this is a user-defined struct/enum method
-                const has_user_method = blk: {
-                    if (self.getStructNameFromExpr(m.object)) |struct_name| {
-                        var fn_name_buf = std.ArrayListUnmanaged(u8).empty;
-                        defer fn_name_buf.deinit(self.allocator);
-                        fn_name_buf.appendSlice(self.allocator, struct_name) catch break :blk false;
-                        fn_name_buf.append(self.allocator, '_') catch break :blk false;
-                        fn_name_buf.appendSlice(self.allocator, m.method_name) catch break :blk false;
-                        const fn_name = self.allocator.dupeZ(u8, fn_name_buf.items) catch break :blk false;
-                        defer self.allocator.free(fn_name);
-                        if (self.module.getNamedFunction(fn_name) != null) {
-                            break :blk true;
-                        }
-                    }
-                    break :blk false;
-                };
-
-                // Only check Cell methods if not a Map, List, Array, and no user method found
-                const is_cell_for_infer = !has_user_method and
-                    !self.isMapExpr(m.object) and
+                // Only check Cell methods if not a Map, List or Array (user methods returned above)
+                const is_cell_for_infer = !self.isMapExpr(m.object) and
                     !self.isListExpr(m.object) and
                     !self.isArrayExpr(m.object);
 
@@ -8976,25 +8974,6 @@ pub const Emitter = struct {
                     // len() returns i32
                     if (std.mem.eql(u8, m.method_name, "len")) {
                         return llvm.Types.int32(self.ctx);
-                    }
-                }
-
-                // Try to look up user-defined struct method by function name
-                // Function name format: StructName_method_name
-                // First check for instance methods (object is a variable of struct type)
-                if (self.getStructNameFromExpr(m.object)) |struct_name| {
-                    var fn_name_buf = std.ArrayListUnmanaged(u8).empty;
-                    defer fn_name_buf.deinit(self.allocator);
-                    fn_name_buf.appendSlice(self.allocator, struct_name) catch return EmitError.OutOfMemory;
-                    fn_name_buf.append(self.allocator, '_') catch return EmitError.OutOfMemory;
-                    fn_name_buf.appendSlice(self.allocator, m.method_name) catch return EmitError.OutOfMemory;
-
-                    const fn_name = self.allocator.dupeZ(u8, fn_name_buf.items) catch return EmitError.OutOfMemory;
-                    defer self.allocator.free(fn_name);
-
-                    if (self.module.getNamedFunction(fn_name)) |func| {
-                        const fn_type = llvm.getGlobalValueType(func);
-                        return llvm.getReturnType(fn_type);
                     }
                 }
 
@@ -9259,7 +9238,7 @@ pub const Emitter = struct {
     /// (e.g., for method calls that return structs).
     fn getStructTypeNameFromAnnotation(self: *Emitter, type_expr: ast.TypeExpr) ?[]const u8 {
         return switch (type_expr) {
-            .named => |n| n.name,
+            .named => |n| if (self.monoTypeArg(n.name)) |concrete| methodTypeName(concrete) else n.name,
             .generic_apply => |g| {
                 // Build mangled name for user-defined generic structs
                 if (g.base == .named) {
@@ -9371,8 +9350,7 @@ pub const Emitter = struct {
                 }
                 // Fall back to type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const obj_type = tc_mut.checkExpr(field.object);
+                    const obj_type = self.exprKlarType(tc, field.object);
                     if (obj_type == .tuple) {
                         const tuple_types = obj_type.tuple.elements;
                         if (idx < tuple_types.len) {
@@ -9418,7 +9396,23 @@ pub const Emitter = struct {
                     }
                 }
             }
-            return null;
+            // An element of a List, or of a field or nested index (`car.parts[i]`)
+            const element = self.indexedElementType(idx.object) orelse return null;
+            return if (element == .struct_) element.struct_.name else null;
+        }
+
+        // For a user method's result, or one unwrapped (`car.find(id)!`), its declared type
+        const call = if (expr == .postfix) expr.postfix.operand else expr;
+        if (call == .method_call) {
+            const tc = self.type_checker orelse return null;
+            if (self.findUserMethod(call.method_call) == null) return null;
+            var result = self.exprKlarType(tc, call);
+            if (expr == .postfix) result = switch (result) {
+                .optional => |inner| inner.*,
+                .result => |r| r.ok_type,
+                else => return null,
+            };
+            return if (result == .struct_) result.struct_.name else null;
         }
 
         return null;
@@ -10252,8 +10246,7 @@ pub const Emitter = struct {
                 // Default to i32 (Klar's char type is i32 for Unicode code points)
                 var element_llvm_type = llvm.Types.int32(self.ctx);
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const obj_klar_type = tc_mut.checkExpr(idx.object);
+                    const obj_klar_type = self.exprKlarType(tc, idx.object);
                     if (obj_klar_type == .slice) {
                         element_llvm_type = self.typeToLLVM(obj_klar_type.slice.element);
                     }
@@ -10282,8 +10275,7 @@ pub const Emitter = struct {
             if (num_elements == 1) {
                 // Use type checker to get element type
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const obj_klar_type = tc_mut.checkExpr(idx.object);
+                    const obj_klar_type = self.exprKlarType(tc, idx.object);
                     if (obj_klar_type == .list) {
                         const element_type = self.typeToLLVM(obj_klar_type.list.element);
                         const element_size = self.getLLVMTypeSize(element_type);
@@ -11148,6 +11140,12 @@ pub const Emitter = struct {
             }
         }
 
+        // A user-defined method, whatever expression the receiver is. Before the builtins, so
+        // a user's .get() is not taken for Cell.get().
+        if (self.findUserMethod(method)) |found| {
+            return self.emitUserDefinedMethod(method, found);
+        }
+
         // Emit the object
         const object = try self.emitExpr(method.object);
         const object_type = llvm.typeOf(object);
@@ -11201,21 +11199,19 @@ pub const Emitter = struct {
         if (self.isListExpr(method.object)) {
             // For List methods, we need the alloca pointer, not the loaded value
             // If object is an identifier, get its alloca directly
-            // Otherwise, emit the expression and store to a temporary alloca
+            // Otherwise, store its value in a temporary alloca
             const list_ptr_early: llvm.ValueRef = if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const list_type = self.getListStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(list_type, "list.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const list_type = self.getListStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(list_type, "list.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
 
@@ -11275,24 +11271,22 @@ pub const Emitter = struct {
         if (self.isStringDataExpr(method.object)) {
             // For String methods, we need the alloca pointer, not the loaded value
             // If object is an identifier, get its alloca directly
-            // Otherwise, emit the expression and store to a temporary alloca
+            // Otherwise, store its value in a temporary alloca
             const ptr = if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value; // This is the alloca pointer
                 }
                 // Identifier not found in named_values, fall through to emit
-                const obj_val = try self.emitExpr(method.object);
                 const string_type = self.getStringStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(string_type, "str.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
                 // Non-identifier object (e.g., method call result like a.concat(b))
-                // Emit the expression and store to a temporary alloca
-                const obj_val = try self.emitExpr(method.object);
+                // Store its value in a temporary alloca
                 const string_type = self.getStringStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(string_type, "str.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
 
@@ -11457,30 +11451,6 @@ pub const Emitter = struct {
             // Fallback: Check via type checker
             if (self.isPrimitiveStringExpr(method.object)) {
                 return try self.emitPrimitiveStringToCstrOwned(object, null);
-            }
-        }
-
-        // Check for user-defined struct methods FIRST before builtin methods
-        // This ensures user-defined methods like .get() take precedence over Cell.get()
-        if (self.type_checker) |tc| {
-            const struct_name = self.getStructNameFromExpr(method.object);
-            if (struct_name) |name| {
-                if (tc.lookupStructMethod(name, method.method_name)) |struct_method| {
-                    return self.emitUserDefinedMethod(method, object, name, struct_method);
-                }
-            }
-
-            // Check for static method calls where object is a type name (e.g., Counter.new())
-            if (method.object == .identifier) {
-                const type_name = method.object.identifier.name;
-                // Check if this identifier is a struct type (not a variable)
-                if (self.struct_types.contains(type_name)) {
-                    if (tc.lookupStructMethod(type_name, method.method_name)) |struct_method| {
-                        // For static methods, we don't pass 'object' as self
-                        // Pass a dummy value since emitUserDefinedMethod handles has_self=false
-                        return self.emitUserDefinedMethod(method, object, type_name, struct_method);
-                    }
-                }
             }
         }
 
@@ -11699,10 +11669,12 @@ pub const Emitter = struct {
             return self.emitCloneMethod(method, object, object_type);
         }
 
-        // Drop trait: drop() method for explicit destruction
-        // Only user-defined struct types can have drop() - primitives are trivially dropped
-        if (std.mem.eql(u8, method.method_name, "drop")) {
-            return self.emitDropMethod(method, object, object_type);
+        // An explicit drop() on a Map or Set frees nothing yet. A user type's drop() is a user
+        // method, found above; a List's is a List method, also above.
+        if (std.mem.eql(u8, method.method_name, "drop") and
+            (self.isMapExpr(method.object) or self.isSetExpr(method.object)))
+        {
+            return llvm.Const.int32(self.ctx, 0);
         }
 
         // Hash trait: hash() method for computing hash codes
@@ -11868,15 +11840,14 @@ pub const Emitter = struct {
         if (self.isListExpr(method.object)) {
             // For List methods, we need the alloca pointer, not the loaded value
             // If object is an identifier, get its alloca directly
-            // Otherwise, emit the expression and store to a temporary alloca
+            // Otherwise, store its value in a temporary alloca
             const list_ptr: llvm.ValueRef = if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const list_type = self.getListStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(list_type, "list.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else if (method.object == .field) blk: {
                 // Field access (e.g., tc.exprs): GEP into parent struct to get
@@ -11906,16 +11877,14 @@ pub const Emitter = struct {
                     }
                 }
                 // Fallback: emit and store to temp (read-only methods only)
-                const obj_val = try self.emitExpr(method.object);
                 const list_type = self.getListStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(list_type, "list.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const list_type = self.getListStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(list_type, "list.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
 
@@ -11966,15 +11935,14 @@ pub const Emitter = struct {
         if (is_map) {
             // For Map methods, we need the alloca pointer, not the loaded value
             // If object is an identifier, get its alloca directly
-            // Otherwise, emit the expression and store to a temporary alloca
+            // Otherwise, store its value in a temporary alloca
             const map_ptr: llvm.ValueRef = if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const map_type = self.getMapStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(map_type, "map.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else if (method.object == .field) blk: {
                 // Field access (e.g., tc.struct_types): GEP into parent struct
@@ -12003,16 +11971,14 @@ pub const Emitter = struct {
                     }
                 }
                 // Fallback: emit and store to temp
-                const obj_val = try self.emitExpr(method.object);
                 const map_type = self.getMapStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(map_type, "map.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const map_type = self.getMapStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(map_type, "map.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
 
@@ -12091,21 +12057,19 @@ pub const Emitter = struct {
         if (self.isSetExpr(method.object)) {
             // For Set methods, we need the alloca pointer, not the loaded value
             // If object is an identifier, get its alloca directly
-            // Otherwise, emit the expression and store to a temporary alloca
+            // Otherwise, store its value in a temporary alloca
             const set_ptr: llvm.ValueRef = if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const set_type = self.getSetStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(set_type, "set.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const set_type = self.getSetStructType();
                 const tmp_alloca = self.buildEntryBlockAlloca(set_type, "set.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
 
@@ -12278,16 +12242,14 @@ pub const Emitter = struct {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const ep_type = self.getChannelEndpointType();
                 const tmp_alloca = self.buildEntryBlockAlloca(ep_type, "sender.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const ep_type = self.getChannelEndpointType();
                 const tmp_alloca = self.buildEntryBlockAlloca(ep_type, "sender.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
             if (std.mem.eql(u8, method.method_name, "send")) {
@@ -12304,16 +12266,14 @@ pub const Emitter = struct {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 const ep_type = self.getChannelEndpointType();
                 const tmp_alloca = self.buildEntryBlockAlloca(ep_type, "recv.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 const ep_type = self.getChannelEndpointType();
                 const tmp_alloca = self.buildEntryBlockAlloca(ep_type, "recv.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
             if (std.mem.eql(u8, method.method_name, "recv")) {
@@ -12330,18 +12290,16 @@ pub const Emitter = struct {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
-                const obj_val = try self.emitExpr(method.object);
                 var tp_fields = [_]llvm.TypeRef{llvm.Types.pointer(self.ctx)};
                 const tp_type = llvm.Types.struct_(self.ctx, &tp_fields, false);
                 const tmp_alloca = self.buildEntryBlockAlloca(tp_type, "pool.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             } else blk: {
-                const obj_val = try self.emitExpr(method.object);
                 var tp_fields = [_]llvm.TypeRef{llvm.Types.pointer(self.ctx)};
                 const tp_type = llvm.Types.struct_(self.ctx, &tp_fields, false);
                 const tmp_alloca = self.buildEntryBlockAlloca(tp_type, "pool.tmp");
-                _ = self.builder.buildStore(obj_val, tmp_alloca);
+                _ = self.builder.buildStore(object, tmp_alloca);
                 break :blk tmp_alloca;
             };
             if (std.mem.eql(u8, method.method_name, "spawn")) {
@@ -12458,120 +12416,271 @@ pub const Emitter = struct {
             }
         }
 
-        // Fallback for unrecognized methods - type checker should have caught errors
-        return llvm.Const.int32(self.ctx, 0);
+        // No method found: stop the build rather than give a made-up value
+        return EmitError.InvalidAST;
     }
 
-    /// Get the struct name from an expression (for method call resolution).
-    /// Looks up the struct type name from our cached struct_types map.
-    fn getStructNameFromExpr(self: *Emitter, expr: ast.Expr) ?[]const u8 {
+    /// The name a type's methods are declared under, or null for one that has none:
+    /// an impl's target is a struct or an enum.
+    fn methodTypeName(ty: types.Type) ?[]const u8 {
+        return switch (ty) {
+            .struct_ => |s| s.name,
+            .enum_ => |e| e.name,
+            else => null,
+        };
+    }
+
+    /// A receiver's type as the body being emitted sees it: references read through, a
+    /// generic parameter replaced by its concrete type.
+    fn concreteType(self: *Emitter, ty: types.Type) types.Type {
+        return switch (ty) {
+            .reference => |r| self.concreteType(r.inner),
+            .type_var => |v| self.monoTypeArg(v.name) orelse ty,
+            else => ty,
+        };
+    }
+
+    const UserMethod = struct {
+        method: StructMethod,
+        /// `Type_method`, owned by the emitter
+        fn_name: [:0]const u8,
+    };
+
+    /// The user-defined method a call names, or null when it is a builtin's. The one lookup
+    /// every caller uses: the receiver's type comes from the checker, a generic parameter
+    /// replaced by its concrete type in the body being emitted. A receiver the checker did
+    /// not record (a typed AST loaded from JSON) falls back to what codegen knows of the
+    /// expression. A name whose function is declared wins over one whose is not.
+    fn findUserMethod(self: *Emitter, call: *const ast.MethodCall) ?UserMethod {
+        const tc = self.type_checker orelse return null;
+        const recorded: ?[]const u8 = if (call.receiver_type) |receiver| methodTypeName(self.concreteType(receiver)) else null;
+        const static_type: ?[]const u8 = if (call.object == .identifier and
+            self.struct_types.contains(call.object.identifier.name)) call.object.identifier.name else null;
+        const candidates = [_]?[]const u8{ recorded, self.getStructTypeNameFromExpr(call.object), static_type };
+
+        var undeclared: ?UserMethod = null;
+        for (candidates) |candidate| {
+            const type_name = candidate orelse continue;
+            const method = tc.lookupStructMethod(type_name, call.method_name) orelse continue;
+            const found: UserMethod = .{
+                .method = method,
+                .fn_name = self.methodFunctionName(type_name, call.method_name) orelse return null,
+            };
+            if (self.module.getNamedFunction(found.fn_name) != null) return found;
+            if (undeclared == null) undeclared = found;
+        }
+        return undeclared;
+    }
+
+    /// `Type_method`, kept until the emitter is freed.
+    fn methodFunctionName(self: *Emitter, type_name: []const u8, method_name: []const u8) ?[:0]const u8 {
+        const name = std.fmt.allocPrintSentinel(self.allocator, "{s}_{s}", .{ type_name, method_name }, 0) catch return null;
+        const entry = self.method_fn_names.getOrPut(self.allocator, name) catch {
+            self.allocator.free(name);
+            return null;
+        };
+        if (entry.found_existing) self.allocator.free(name) else entry.value_ptr.* = name;
+        return entry.value_ptr.*;
+    }
+
+    /// Storage a receiver lives in: the original for a variable, field, element or
+    /// dereference, a temporary for any other value.
+    const Place = struct {
+        ptr: llvm.ValueRef,
+        ty: llvm.TypeRef,
+        /// The Klar type, when known, to find a field or element inside
+        klar: ?types.Type = null,
+        /// The struct's name, when known, for the same
+        struct_name: ?[]const u8 = null,
+
+        fn structName(place: Place) ?[]const u8 {
+            if (place.struct_name) |name| return name;
+            const klar = place.klar orelse return null;
+            return if (klar == .struct_) klar.struct_.name else null;
+        }
+    };
+
+    /// Emit the address of an expression, evaluating it once.
+    fn emitPlace(self: *Emitter, expr: ast.Expr) EmitError!Place {
         switch (expr) {
-            .identifier => |ident| {
-                // Look up the variable to get its struct_type_name directly
-                if (self.named_values.get(ident.name)) |local| {
-                    if (local.struct_type_name) |name| {
-                        return name;
-                    }
-                }
-                return null;
+            .grouped => |g| return self.emitPlace(g.expr),
+            .identifier => |id| if (self.named_values.get(id.name)) |local| {
+                if (local.is_alloca) return self.localPlace(local);
             },
-            .struct_literal => |lit| {
-                // For struct literals, get the name from the type_name
-                if (lit.type_name) |type_name| {
-                    switch (type_name) {
-                        .named => |n| return n.name,
-                        .generic_apply => |g| {
-                            // For generic types like Pair[i32, i32], we need the mangled name
-                            // which would already be in struct_types
-                            if (g.base == .named) {
-                                return g.base.named.name;
-                            }
-                            return null;
-                        },
-                        else => return null,
-                    }
-                }
-                return null;
+            .field => |f| {
+                const base = try self.throughReference(try self.emitPlace(f.object));
+                if (llvm.getTypeKind(base.ty) != llvm.c.LLVMStructTypeKind) return unsupportedFeatureDebug(@src());
+
+                const tuple_index = std.fmt.parseInt(u32, f.field_name, 10) catch null;
+                const struct_name = base.structName();
+                const index = tuple_index orelse
+                    self.lookupFieldIndex(struct_name orelse return unsupportedFeatureDebug(@src()), f.field_name) orelse
+                    return unsupportedFeatureDebug(@src());
+                const klar: ?types.Type = if (tuple_index) |i| blk: {
+                    const tuple = base.klar orelse break :blk null;
+                    break :blk if (tuple == .tuple and i < tuple.tuple.elements.len) tuple.tuple.elements[i] else null;
+                } else self.getFieldType(struct_name.?, f.field_name);
+
+                var indices = [_]llvm.ValueRef{
+                    llvm.Const.int32(self.ctx, 0),
+                    llvm.Const.int32(self.ctx, @intCast(index)),
+                };
+                return .{
+                    .ptr = self.builder.buildGEP(base.ty, base.ptr, &indices, "place.field"),
+                    .ty = llvm.c.LLVMStructGetTypeAtIndex(base.ty, index),
+                    .klar = klar,
+                    .struct_name = if (klar == null and tuple_index == null) self.lookupFieldStructTypeName(struct_name.?, f.field_name) else null,
+                };
             },
-            .field => {
-                // Field access returns a value, harder to track type
-                return null;
+            .index => |idx| return self.emitElementPlace(idx),
+            .unary => |un| if (un.op == .deref) {
+                return .{
+                    .ptr = try self.emitExpr(un.operand),
+                    .ty = try self.inferDerefType(un.operand),
+                    .struct_name = self.getStructTypeNameFromExpr(expr),
+                };
             },
-            else => return null,
+            else => {},
+        }
+
+        const value = try self.emitExpr(expr);
+        const ty = llvm.typeOf(value);
+        const temp = self.buildEntryBlockAlloca(ty, "place.tmp");
+        _ = self.builder.buildStore(value, temp);
+        const klar = if (self.type_checker) |tc| self.exprKlarType(tc, expr) else null;
+        return .{ .ptr = temp, .ty = ty, .klar = klar, .struct_name = self.getStructTypeNameFromExpr(expr) };
+    }
+
+    fn localPlace(self: *Emitter, local: LocalValue) Place {
+        var klar = local.semantic_type;
+        if (klar == null) {
+            if (local.list_element_type) |element| {
+                if (self.type_checker) |tc| klar = @constCast(tc).type_builder.listType(element) catch null;
+            }
+        }
+        if (local.is_reference) {
+            if (local.reference_inner_type) |inner| return .{
+                .ptr = self.builder.buildLoad(local.ty, local.value, "ref.load"),
+                .ty = inner,
+                .klar = if (klar != null and klar.? == .reference) klar.?.reference.inner else klar,
+                .struct_name = local.struct_type_name,
+            };
+        }
+        return .{ .ptr = local.value, .ty = local.ty, .klar = klar, .struct_name = local.struct_type_name };
+    }
+
+    /// The place a reference held in `place` points to, or `place` itself.
+    fn throughReference(self: *Emitter, place: Place) EmitError!Place {
+        const klar = place.klar orelse return place;
+        if (klar != .reference) return place;
+        return .{
+            .ptr = self.builder.buildLoad(place.ty, place.ptr, "ref.load"),
+            .ty = self.typeToLLVM(klar.reference.inner),
+            .klar = klar.reference.inner,
+        };
+    }
+
+    /// The bounds-checked address of an array, slice or List element.
+    fn emitElementPlace(self: *Emitter, idx: *ast.Index) EmitError!Place {
+        const base = try self.throughReference(try self.emitPlace(idx.object));
+        const index_val = try self.emitExpr(idx.index);
+        const index_signed = self.isExprSigned(idx.index);
+        const container = base.klar orelse return unsupportedFeatureDebug(@src());
+        const ptr_type = llvm.Types.pointer(self.ctx);
+
+        switch (container) {
+            .array => |a| {
+                const len = llvm.Const.int64(self.ctx, @intCast(llvm.Types.getArrayLength(base.ty)));
+                const index = try self.emitCheckedIndex(index_val, index_signed, len, array_bounds_labels);
+                var indices = [_]llvm.ValueRef{ llvm.Const.int32(self.ctx, 0), index };
+                return .{
+                    .ptr = self.builder.buildGEP(base.ty, base.ptr, &indices, "place.elem"),
+                    .ty = llvm.c.LLVMGetElementType(base.ty),
+                    .klar = a.element,
+                };
+            },
+            .slice, .list => {
+                const is_list = container == .list;
+                const element = if (is_list) container.list.element else container.slice.element;
+                const element_ty = self.typeToLLVM(element);
+                const storage = if (is_list) self.derefListHeader(base.ptr) else base.ptr;
+                const storage_ty = if (is_list) self.getListHeaderType() else self.getSliceStructType();
+                const len_ty = if (is_list) llvm.Types.int32(self.ctx) else llvm.Types.int64(self.ctx);
+                const len_ptr = llvm.c.LLVMBuildStructGEP2(self.builder.ref, storage_ty, storage, 1, "place.len_ptr");
+                const len = self.builder.buildLoad(len_ty, len_ptr, "place.len");
+                const index = try self.emitCheckedIndex(index_val, index_signed, len, if (is_list) list_bounds_labels else array_bounds_labels);
+                const data_ptr = llvm.c.LLVMBuildStructGEP2(self.builder.ref, storage_ty, storage, 0, "place.data_ptr");
+                const data = self.builder.buildLoad(ptr_type, data_ptr, "place.data");
+                var indices = [_]llvm.ValueRef{index};
+                return .{
+                    .ptr = llvm.c.LLVMBuildGEP2(self.builder.ref, element_ty, data, &indices, 1, "place.elem"),
+                    .ty = element_ty,
+                    .klar = element,
+                };
+            },
+            else => return unsupportedFeatureDebug(@src()),
         }
     }
 
-    /// Emit a call to a user-defined struct method.
-    fn emitUserDefinedMethod(
-        self: *Emitter,
-        method: *ast.MethodCall,
-        object: llvm.ValueRef,
-        struct_name: []const u8,
-        struct_method: StructMethod,
-    ) EmitError!llvm.ValueRef {
-        // Determine the mangled function name
-        // For generic structs, the struct_name already contains the monomorphization (e.g., "Pair$i32$i32")
-        // The method name becomes "Pair$i32$i32_get_first"
-        var fn_name_buf = std.ArrayListUnmanaged(u8).empty;
-        defer fn_name_buf.deinit(self.allocator);
-        fn_name_buf.appendSlice(self.allocator, struct_name) catch return EmitError.OutOfMemory;
-        fn_name_buf.append(self.allocator, '_') catch return EmitError.OutOfMemory;
-        fn_name_buf.appendSlice(self.allocator, method.method_name) catch return EmitError.OutOfMemory;
+    /// The Klar type of an expression, `.unknown` when codegen cannot tell. The checker's
+    /// scopes are gone by now, so it cannot type what hangs off a local: a method call has
+    /// the type it recorded or the method declares, a field the type its struct declares.
+    fn exprKlarType(self: *Emitter, tc: *const TypeChecker, expr: ast.Expr) types.Type {
+        if (expr == .grouped) return self.exprKlarType(tc, expr.grouped.expr);
+        if (expr == .method_call) {
+            if (expr.method_call.result_type) |result| {
+                const concrete = if (result == .type_var) self.concreteType(result) else result;
+                if (!@constCast(tc).containsTypeVar(concrete)) return concrete;
+            }
+            if (self.findUserMethod(expr.method_call)) |found| {
+                // A generic impl's method: the copy made for this receiver's type
+                const func_type = if (tc.monomorphized_methods.get(found.fn_name)) |mono|
+                    mono.concrete_type
+                else
+                    found.method.func_type;
+                return func_type.function.return_type;
+            }
+        }
+        if (expr == .field) {
+            if (self.getStructTypeNameFromExpr(expr.field.object)) |struct_name| {
+                if (self.getFieldType(struct_name, expr.field.field_name)) |field_type| return field_type;
+            }
+        }
+        // checkExpr changes only the checker's own state, which nothing after codegen reads
+        return @constCast(tc).checkExpr(expr);
+    }
 
-        const fn_name = self.allocator.dupeZ(u8, fn_name_buf.items) catch return EmitError.OutOfMemory;
-        defer self.allocator.free(fn_name);
+    /// Emit a by-value receiver, read through the pointer when it is a reference (`x: ref T`).
+    fn emitSelfValue(self: *Emitter, object: ast.Expr, self_type: llvm.TypeRef) EmitError!llvm.ValueRef {
+        const value = try self.emitExpr(object);
+        const is_pointer = llvm.getTypeKind(llvm.typeOf(value)) == llvm.c.LLVMPointerTypeKind;
+        if (!is_pointer or llvm.getTypeKind(self_type) == llvm.c.LLVMPointerTypeKind) return value;
+        return self.builder.buildLoad(self_type, value, "self.load");
+    }
 
-        // Get the function from the module
-        const callee = self.module.getNamedFunction(fn_name) orelse {
-            // Function not found - it might not have been emitted yet
-            // This is an error in our compilation order
-            return EmitError.InvalidAST;
-        };
+    /// Emit a call to a user-defined method.
+    fn emitUserDefinedMethod(self: *Emitter, method: *ast.MethodCall, found: UserMethod) EmitError!llvm.ValueRef {
+        const struct_method = found.method;
+        const fn_name = found.fn_name;
+
+        // Not declared: a method codegen never compiled, such as a generic enum's
+        const callee = self.module.getNamedFunction(fn_name) orelse return EmitError.InvalidAST;
 
         // Build arguments: self (if needed) + actual arguments
         var args = std.ArrayListUnmanaged(llvm.ValueRef).empty;
         defer args.deinit(self.allocator);
 
-        // Add 'self' if method has it
         if (struct_method.has_self) {
-            // Check if self is a reference parameter (&self or &mut self)
-            // If so, we need to pass a pointer instead of the loaded value
-            const func_type = struct_method.func_type;
-            const self_is_ref = func_type == .function and
-                func_type.function.params.len > 0 and
-                func_type.function.params[0] == .reference;
-
-            if (self_is_ref) {
-                // For reference self, get the alloca pointer for the object
-                const self_ptr = switch (method.object) {
-                    .identifier => |ident| blk: {
-                        if (self.named_values.get(ident.name)) |local| {
-                            // If the variable is a reference parameter (ref T or inout T),
-                            // the alloca contains a pointer - we need to load it
-                            if (local.is_reference) {
-                                break :blk self.builder.buildLoad(local.ty, local.value, "ref.load");
-                            }
-                            break :blk local.value; // This is the alloca pointer
-                        }
-                        // Fallback: store object to a temp and return pointer
-                        const obj_type = llvm.typeOf(object);
-                        const alloca = self.buildEntryBlockAlloca(obj_type, "self.tmp");
-                        _ = self.builder.buildStore(object, alloca);
-                        break :blk alloca;
-                    },
-                    else => blk: {
-                        // For non-identifier objects (field access, etc.), create temp
-                        const obj_type = llvm.typeOf(object);
-                        const alloca = self.buildEntryBlockAlloca(obj_type, "self.tmp");
-                        _ = self.builder.buildStore(object, alloca);
-                        break :blk alloca;
-                    },
-                };
-                args.append(self.allocator, self_ptr) catch return EmitError.OutOfMemory;
-            } else {
-                // For value self, pass the loaded object
-                args.append(self.allocator, object) catch return EmitError.OutOfMemory;
-            }
+            const params = struct_method.func_type.function.params;
+            const self_value = if (params.len > 0 and params[0] == .reference)
+                // By reference: the receiver's own storage, so `inout self` changes the original
+                (try self.throughReference(try self.emitPlace(method.object))).ptr
+            else
+                try self.emitSelfValue(method.object, llvm.typeOf(llvm.getParam(callee, 0)));
+            args.append(self.allocator, self_value) catch return EmitError.OutOfMemory;
+        } else if (method.object != .identifier) {
+            // A static method takes no receiver, but the expression still runs
+            _ = try self.emitExpr(method.object);
         }
 
         // Add other arguments
@@ -15689,8 +15798,7 @@ pub const Emitter = struct {
 
         // Fallback: try the type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .cptr) {
                 return expr_type.cptr.inner;
             } else if (expr_type == .copt_ptr) {
@@ -15764,10 +15872,7 @@ pub const Emitter = struct {
                 }
                 // Fallback: use type checker if available
                 if (self.type_checker) |tc| {
-                    // We need to cast away const since checkExpr modifies internal state
-                    // This is safe because the type checker has already processed the AST
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .primitive and expr_type.primitive == .string_;
                 }
                 return false;
@@ -15790,8 +15895,7 @@ pub const Emitter = struct {
                 }
                 // Fallback: use type checker if available
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .primitive and expr_type.primitive == .string_;
                 }
                 return false;
@@ -15836,8 +15940,7 @@ pub const Emitter = struct {
             else => {
                 // For other expressions, use type checker if available
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .primitive and expr_type.primitive == .string_;
                 }
                 return false;
@@ -15875,8 +15978,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .slice;
         }
         return false;
@@ -15903,8 +16005,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available (may not work during emission)
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .array or expr_type == .slice;
         }
         return false;
@@ -15943,8 +16044,7 @@ pub const Emitter = struct {
             .binary, .unary => {
                 // Use type checker to determine if result is integer
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type.isInteger();
                 }
                 return false;
@@ -15967,8 +16067,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type.isInteger();
         }
         return false;
@@ -15992,8 +16091,7 @@ pub const Emitter = struct {
                 }
                 // Fallback: use type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .primitive and expr_type.primitive == .char_;
                 }
                 return false;
@@ -16011,8 +16109,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .primitive and expr_type.primitive == .char_;
         }
         return false;
@@ -16037,8 +16134,7 @@ pub const Emitter = struct {
             },
             .binary, .unary => {
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type.isFloat();
                 }
                 return false;
@@ -16058,8 +16154,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type.isFloat();
         }
         return false;
@@ -16141,8 +16236,7 @@ pub const Emitter = struct {
                     // Prefer type checker over structural heuristic to avoid
                     // false positives on single-pointer user structs
                     if (self.type_checker) |tc| {
-                        const tc_mut = @constCast(tc);
-                        const expr_type = tc_mut.checkExpr(expr);
+                        const expr_type = self.exprKlarType(tc, expr);
                         return expr_type == .list;
                     }
                     // Last resort: structural LLVM type check (when no type
@@ -16162,8 +16256,7 @@ pub const Emitter = struct {
                 }
                 // Fallback: check via type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .list;
                 }
                 return false;
@@ -16171,8 +16264,7 @@ pub const Emitter = struct {
             else => {
                 // For other expressions, check via type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .list;
                 }
                 return false;
@@ -16217,8 +16309,7 @@ pub const Emitter = struct {
                     if (local.ty != null and self.isMapType(local.ty.?)) {
                         // Type checker fallback to distinguish Map from Set (same structure)
                         if (self.type_checker) |tc| {
-                            const tc_mut = @constCast(tc);
-                            const expr_type = tc_mut.checkExpr(expr);
+                            const expr_type = self.exprKlarType(tc, expr);
                             // If type checker says it's a set, it's not a map
                             if (expr_type == .set) {
                                 return false;
@@ -16231,8 +16322,7 @@ pub const Emitter = struct {
                     }
                     // Final fallback: check via type checker
                     if (self.type_checker) |tc| {
-                        const tc_mut = @constCast(tc);
-                        const expr_type = tc_mut.checkExpr(expr);
+                        const expr_type = self.exprKlarType(tc, expr);
                         return expr_type == .map;
                     }
                 }
@@ -16248,8 +16338,7 @@ pub const Emitter = struct {
                 }
                 // Fallback: check via type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .map;
                 }
                 return false;
@@ -16257,8 +16346,7 @@ pub const Emitter = struct {
             else => {
                 // For other expressions, check via type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .map;
                 }
                 return false;
@@ -16313,8 +16401,7 @@ pub const Emitter = struct {
                     }
                     // Fallback: check via type checker
                     if (self.type_checker) |tc| {
-                        const tc_mut = @constCast(tc);
-                        const expr_type = tc_mut.checkExpr(expr);
+                        const expr_type = self.exprKlarType(tc, expr);
                         return expr_type == .set;
                     }
                 }
@@ -16323,8 +16410,7 @@ pub const Emitter = struct {
             else => {
                 // For other expressions, check via type checker
                 if (self.type_checker) |tc| {
-                    const tc_mut = @constCast(tc);
-                    const expr_type = tc_mut.checkExpr(expr);
+                    const expr_type = self.exprKlarType(tc, expr);
                     return expr_type == .set;
                 }
                 return false;
@@ -16347,8 +16433,7 @@ pub const Emitter = struct {
         }
         // Fallback: check via type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .set) {
                 return expr_type.set.element;
             }
@@ -16531,8 +16616,7 @@ pub const Emitter = struct {
         }
         // Fallback: check via type checker (for non-identifier expressions)
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .string_data;
         }
         return false;
@@ -16560,8 +16644,7 @@ pub const Emitter = struct {
         }
         // Fallback: check via type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .cstr;
         }
         return false;
@@ -16586,8 +16669,7 @@ pub const Emitter = struct {
         }
         // Fallback: check via type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .cstr_owned;
         }
         return false;
@@ -16624,8 +16706,7 @@ pub const Emitter = struct {
         }
         // Fallback: check via type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .primitive and expr_type.primitive == .string_;
         }
         return false;
@@ -16656,8 +16737,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker to get the list element type
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .list) {
                 return expr_type.list.element;
             }
@@ -16689,8 +16769,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .map) {
                 return expr_type.map.key;
             }
@@ -16722,8 +16801,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .map) {
                 return expr_type.map.value;
             }
@@ -16746,8 +16824,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .array) {
                 return expr_type.array.element;
             }
@@ -16773,8 +16850,7 @@ pub const Emitter = struct {
         }
         // Fallback: use type checker if available
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             if (expr_type == .array) {
                 return expr_type.array.size;
             }
@@ -19428,8 +19504,7 @@ pub const Emitter = struct {
 
         // Get second list element type info
         const element_type2 = if (self.type_checker) |tc| blk: {
-            const tc_mut = @constCast(tc);
-            const arg_type = tc_mut.checkExpr(method.args[0]);
+            const arg_type = self.exprKlarType(tc, method.args[0]);
             if (arg_type == .list) {
                 break :blk arg_type.list.element;
             }
@@ -21320,8 +21395,7 @@ pub const Emitter = struct {
 
         // Get destination value type from closure's return type
         const dest_value_type = if (self.type_checker) |tc| blk: {
-            const tc_mut = @constCast(tc);
-            const closure_type = tc_mut.checkExpr(method.args[0]);
+            const closure_type = self.exprKlarType(tc, method.args[0]);
             if (closure_type == .function) {
                 break :blk closure_type.function.return_type;
             }
@@ -22717,8 +22791,7 @@ pub const Emitter = struct {
 
         // Get destination element type from closure's return type
         const dest_element_type = if (self.type_checker) |tc| blk: {
-            const tc_mut = @constCast(tc);
-            const closure_type = tc_mut.checkExpr(method.args[0]);
+            const closure_type = self.exprKlarType(tc, method.args[0]);
             if (closure_type == .function) {
                 break :blk closure_type.function.return_type;
             }
@@ -23003,8 +23076,7 @@ pub const Emitter = struct {
 
         // Get other set's element type
         const other_element_type_klar = if (self.type_checker) |tc| blk: {
-            const tc_mut = @constCast(tc);
-            const arg_type = tc_mut.checkExpr(method.args[0]);
+            const arg_type = self.exprKlarType(tc, method.args[0]);
             if (arg_type == .set) {
                 break :blk arg_type.set.element;
             }
@@ -31111,8 +31183,7 @@ pub const Emitter = struct {
             }
         }
         if (self.type_checker) |tc| {
-            const tc_mut = @constCast(tc);
-            const expr_type = tc_mut.checkExpr(expr);
+            const expr_type = self.exprKlarType(tc, expr);
             return expr_type == .thread_pool;
         }
         return false;
@@ -36453,29 +36524,6 @@ pub const Emitter = struct {
         }
     }
 
-    /// Emit the Drop trait's drop() method for explicit destruction.
-    /// This calls the user-defined drop method on structs that implement Drop.
-    /// Primitives don't have drop() - they are trivially destroyed.
-    fn emitDropMethod(self: *Emitter, method: *ast.MethodCall, object: llvm.ValueRef, object_type: llvm.TypeRef) EmitError!llvm.ValueRef {
-        _ = object_type;
-
-        // For structs that implement Drop, we look up the user-defined drop method
-        if (self.type_checker) |tc| {
-            const struct_name = self.getStructNameFromExpr(method.object);
-            if (struct_name) |name| {
-                // Look up the drop method in the struct's impl block
-                if (tc.lookupStructMethod(name, "drop")) |drop_method| {
-                    // Call the user-defined drop method with the object as self
-                    return self.emitUserDefinedMethod(method, object, name, drop_method);
-                }
-            }
-        }
-
-        // No drop method found - return void (0)
-        // The type checker should have caught this already
-        return llvm.Const.int32(self.ctx, 0);
-    }
-
     /// Emit the Hash trait's hash() method for computing hash codes.
     /// Returns i64 hash value. All primitives have builtin Hash.
     /// Uses FNV-1a hash algorithm for consistent, good distribution.
@@ -38894,6 +38942,15 @@ pub const Emitter = struct {
         self.current_return_klar_type = func_type.return_type;
         defer self.current_return_type = null;
         defer self.current_return_klar_type = null;
+
+        if (self.type_checker) |tc| {
+            if (tc.lookupStructMethod(mono.struct_name, mono.method_name)) |struct_method| {
+                self.mono_impl_params = struct_method.impl_type_params;
+                self.mono_type_args = mono.type_args;
+            }
+        }
+        defer self.mono_impl_params = &.{};
+        defer self.mono_type_args = &.{};
 
         // Create entry block
         const entry = llvm.appendBasicBlock(self.ctx, function, "entry");

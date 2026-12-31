@@ -2857,9 +2857,17 @@ interpreter prints `42`); step 3 is refused: "expected i32, got T".
 
 ---
 
-## [ ] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
+## [x] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** The checker records each method call's receiver and result types on the call
+(`src/ast.zig` `MethodCall`), and codegen finds every user method through one function,
+`findUserMethod` (`src/codegen/emit.zig`). An `inout self` method gets the address of the
+field or element itself (`emitPlace`). A call whose method is not found stops the build with
+`InvalidAST` instead of giving 0.
+
+**Test:** `test/native/method_receivers.kl`, `test/native/method_receiver_places.kl`.
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
@@ -2885,9 +2893,15 @@ the review of PR 102, 2026-12-24.
 
 ---
 
-## [ ] Bug KL-CAZP: Native gives a wrong value or a build failure for an enum passed to a trait-bounded generic function
+## [x] Bug KL-CAZP: Native gives a wrong value or a build failure for an enum passed to a trait-bounded generic function
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** The same cause as Bug KL-AX5R, and the same function: `findUserMethod` replaces a
+type parameter by its concrete type in the body being emitted (`concreteType`), inside a
+generic function and inside a generic impl.
+
+**Test:** `test/native/trait_method_enum_bounds.kl`, `test/native/trait_method_generic_impl.kl`.
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
@@ -3729,3 +3743,111 @@ failed.` The same file builds with `--target wasm`.
 
 **Found by:** Philip's question about WebAssembly support, 2026-12-31; reproduced with the
 steps above.
+
+---
+
+## [ ] Bug KL-78BJ: Native prints a memory address for a `String` inside an interpolation
+
+**Status:** Open
+
+**System:** native string interpolation — the interpolated-string emitter in
+`src/codegen/emit.zig`
+
+**Description:** `"{s}"` with `s: String` formats the value as a number. A `string` prints
+its text. The VM and the interpreter print the text for both.
+
+**Steps to reproduce:**
+1. `main`: `let s: String = "owned".to_string() ⏎ println("{s}")`
+2. `klar check` passes; `klar run` it. `"{n.to_string()}"` with `n: i32`, and `"{own()}"`
+   with a function returning `String`, behave the same.
+
+**Expected:** `owned`, as `klar run --vm` and `klar run --interpret` print.
+
+**Actual:** (2026-12-31, macOS arm64) a number that changes, such as `10321984`; exit 0.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** probes for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-6UB5: An empty TOML table holds one entry with an empty key
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the TOML library only, and only for a program that counts or
+loops over a table's entries
+
+**System:** TOML table building — `toml_table`, the parser's root table and the table path
+functions (`stdlib/toml.kl`)
+
+**Description:** Seven places start a new table with `insert("", TomlValue::Bool(false))`, and
+nothing removes it, so `len()`, `keys()` and a loop see an entry the file does not have.
+Stringify skips the empty key, so a real `"" = 1` is lost there too. The eighth place, the
+inline table `{}`, was fixed with Bug KL-AX5R: `test/module/toml/main.kl` test 51 passed
+only because `m.keys().len()` always gave 0.
+
+**Steps to reproduce:**
+1. `import stdlib.toml.*`, then in `main` parse `"[empty]\n"` with `toml_parse`, take
+   `toml_get_table(v, "empty")` and print the table's `len()`.
+2. `klar run` it.
+
+**Expected:** `0`.
+
+**Actual:** (2026-12-31) `1`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** the full test run for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-32JN: Native `drop()` on a Map or Set does nothing
+
+**Status:** Open
+**Deferred:** after v0.6.0 — memory is kept until the program ends; no wrong value and no crash
+
+**System:** native Map and Set drop — `emitMethodCall`'s `drop` case, `emitMapDrop`,
+`emitSetDrop` (`src/codegen/emit.zig`)
+
+**Description:** The `drop` case returns before the Map and Set methods are reached, so
+`emitMapDrop` and `emitSetDrop` are never called. A List's `drop()` works.
+
+**Steps to reproduce:**
+1. `main`: `var m: Map#[string, i32] = Map.new#[string, i32]() ⏎ m.insert("a", 1) ⏎ m.drop()`
+2. `klar build --emit-llvm` it, with and without the `m.drop()` line, and compare the calls to
+   `free` in `main`.
+
+**Expected:** the version with `m.drop()` frees the map's storage.
+
+**Actual:** (2026-12-31) both have the same one call, the one that frees the old block when
+the map grows.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** reading `emitDropMethod` for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-VJYU: A method in a generic impl cannot call another method of the same type
+
+**Status:** Open
+**Deferred:** after v0.6.0 — refused by `klar check` with a clear error, and the called
+method's body can be written in place
+
+**System:** generic impl checking — `checkImpl` (`src/checker/declarations.zig`),
+`checkMethodCallImpl` (`src/checker/checker.zig`)
+
+**Description:** Inside `impl#[T] Box#[T]`, `self.get()` is not found, though `get` is
+declared above it in the same impl. The same shape on a plain struct works.
+
+**Steps to reproduce:**
+1. `struct Box#[T] { v: T }`, `impl#[T] Box#[T] { fn get(self: Box#[T]) -> T { return self.v } ⏎ fn again(self: Box#[T]) -> T { return self.get() } }`
+2. `klar check` it.
+
+**Expected:** check passes, and `again()` gives the value.
+
+**Actual:** (2026-12-31) `[undefined_method]: method 'get' not found`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** writing the test for Bug KL-CAZP, 2026-12-31.

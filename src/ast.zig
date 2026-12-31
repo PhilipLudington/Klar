@@ -1,5 +1,6 @@
 const std = @import("std");
 const Token = @import("token.zig").Token;
+const types = @import("types.zig");
 
 /// Source location span for error reporting
 pub const Span = struct {
@@ -253,6 +254,11 @@ pub const MethodCall = struct {
     type_args: ?[]const TypeExpr,
     args: []const Expr,
     span: Span,
+    /// The receiver's and the call's own type, set by the checker, which knows every
+    /// expression's type while its scopes stand. Codegen reads them, and replaces a generic
+    /// parameter by its concrete type in each monomorphized copy of the body.
+    receiver_type: ?types.Type = null,
+    result_type: ?types.Type = null,
 };
 
 pub const Block = struct {
