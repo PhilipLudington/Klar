@@ -1,0 +1,18 @@
+// append() takes any String value, not only a variable (Bug KL-KYP5).
+struct Tag { name: String }
+
+fn bracket() -> String { return String.from("[") }
+
+fn main() -> i32 {
+    var s: String = String.from("a")
+    s.append(bracket())
+    if s.as_str() != "a[" { return 1 }
+    s.append("b".to_string())
+    if s.as_str() != "a[b" { return 2 }
+    s.append(String.from("]"))
+    if s.as_str() != "a[b]" { return 3 }
+    let tag: Tag = Tag { name: String.from("!") }
+    s.append(tag.name)
+    if s.as_str() != "a[b]!" { return 4 }
+    return 0
+}

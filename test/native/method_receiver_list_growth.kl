@@ -1,0 +1,52 @@
+// An argument that grows the List holding the receiver: the method works on the element
+// where it is when the call starts, and the change is kept (Bug KL-AX5R).
+struct S { v: i32 }
+
+impl S {
+    fn add(self: inout S, n: i32) -> i32 {
+        self.v = self.v + n
+        return self.v
+    }
+    fn plus(self: ref S, n: i32) -> i32 { return self.v + n }
+}
+
+struct H { l: List#[S] }
+struct Paths { l: List#[Path] }
+
+fn grow(h: inout H) -> i32 {
+    var i: i32 = 0
+    while i < 100000 {
+        h.l.push(S { v: 7 })
+        i = i + 1
+    }
+    return 1
+}
+
+fn grow_paths(p: inout Paths) -> string {
+    var i: i32 = 0
+    while i < 100000 {
+        p.l.push(Path.new("zz"))
+        i = i + 1
+    }
+    return "end"
+}
+
+fn main() -> i32 {
+    var h: H = H { l: List.new#[S]() }
+    h.l.push(S { v: 41 })
+    let sum: i32 = h.l[0].add(grow(ref h))
+    if sum != 42 { return 1 }
+    let s: S = h.l[0]
+    if s.v != 42 { return 2 }
+
+    var k: H = H { l: List.new#[S]() }
+    k.l.push(S { v: 50 })
+    let read: i32 = k.l[0].plus(grow(ref k))
+    if read != 51 { return 3 }
+
+    var p: Paths = Paths { l: List.new#[Path]() }
+    p.l.push(Path.new("/start"))
+    let joined: Path = p.l[0].join(grow_paths(ref p))
+    if joined.to_string() != "/start/end" { return 4 }
+    return 0
+}

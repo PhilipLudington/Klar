@@ -1,0 +1,55 @@
+// A `ref self` or `inout self` method on an element of an array or List that came from a
+// match binding, an enum payload or an unwrap (Bug KL-AX5R).
+struct S { v: i32 }
+
+impl S {
+    fn peek(self: ref S) -> i32 { return self.v }
+    fn bump(self: inout S) -> i32 {
+        self.v = self.v + 1
+        return self.v
+    }
+}
+
+enum Holder {
+    Pair([S; 2]),
+    Many(List#[S]),
+}
+
+fn from_binding(o: ?[S; 1]) -> i32 {
+    match o {
+        Some(a) => { return a[0].peek() }
+        None => { return -1 }
+    }
+    return -2
+}
+
+fn from_payload(h: Holder) -> i32 {
+    match h {
+        Holder::Pair(p) => { return p[1].peek() }
+        Holder::Many(l) => { return l[0].peek() }
+    }
+    return -2
+}
+
+fn some_list() -> List#[S] {
+    var l: List#[S] = List.new#[S]()
+    l.push(S { v: 42 })
+    return l
+}
+
+fn main() -> i32 {
+    if from_binding(Some([S { v: 42 }])) != 42 { return 1 }
+    if from_payload(Holder::Pair([S { v: 1 }, S { v: 43 }])) != 43 { return 2 }
+    if from_payload(Holder::Many(some_list())) != 42 { return 3 }
+
+    let array: ?[S; 1] = Some([S { v: 44 }])
+    if array![0].peek() != 44 { return 4 }
+
+    let list: ?List#[S] = Some(some_list())
+    if list![0].peek() != 42 { return 5 }
+    if list!.get(0)!.peek() != 42 { return 6 }
+
+    if array![0].bump() != 45 { return 7 }
+    if list![0].bump() != 43 { return 8 }
+    return 0
+}

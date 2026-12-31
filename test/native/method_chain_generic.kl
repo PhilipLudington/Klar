@@ -1,0 +1,46 @@
+// A builtin method on a builtin's result, in a generic body where the inner result's type
+// contains T (Bug KL-AX5R): the call is found, and gives the real value.
+fn count#[T](xs: List#[T]) -> i32 {
+    return xs.clone().len()
+}
+
+fn count_values#[T](m: Map#[string, T]) -> i32 {
+    return m.values().len()
+}
+
+struct Shelf#[T] { items: List#[T] }
+
+impl#[T] Shelf#[T] {
+    fn count(self: Shelf#[T]) -> i32 {
+        return self.items.clone().len()
+    }
+}
+
+fn main() -> i32 {
+    var numbers: List#[i32] = List.new#[i32]()
+    numbers.push(5)
+    numbers.push(6)
+    let n: i32 = count(numbers)
+    if n != 2 { return 1 }
+
+    var words: List#[string] = List.new#[string]()
+    words.push("a")
+    let w: i32 = count(words)
+    if w != 1 { return 2 }
+
+    var ages: Map#[string, i32] = Map.new#[string, i32]()
+    ages.insert("ann", 40)
+    ages.insert("bob", 41)
+    ages.insert("cid", 42)
+    let a: i32 = count_values(ages)
+    if a != 3 { return 3 }
+
+    var more: List#[i32] = List.new#[i32]()
+    more.push(1)
+    more.push(2)
+    more.push(3)
+    more.push(4)
+    let shelf: Shelf#[i32] = Shelf#[i32] { items: more }
+    if shelf.count() != 4 { return 4 }
+    return 0
+}
