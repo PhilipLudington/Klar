@@ -3692,3 +3692,40 @@ struct's name is borrowed from the source, so only the generic case owns memory.
 
 **Found by:** /qa-review on fix/bug-kl-5z3f-rc-arc-alloc-size, 2026-12-29 —
 code-reviewer-a; reproduced with the steps above.
+
+---
+
+## [ ] Bug KL-WNC6: `klar build --target wasi` fails to link, though the CLI reference lists it as a target
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — WASI only, which the v0.6.0 trial does not target; the build
+fails with an error rather than producing a wrong program.
+
+**System:** wasm linking — `linkWasmTarget` (`src/codegen/linker.zig:585`)
+
+**Description:** For a WASI target the function passes `--entry _start` to `wasm-ld`, but
+the linked object defines no `_start` and nothing else that defines one is on the link
+line. `docs/getting-started/cli-reference.md` shows `--target wasi` as a working example;
+`docs/guides/wasm.md` marks it "(future)". Full WASI support is BACKLOG.md KL-UAUM.
+
+**Steps to reproduce:**
+1. Save as `hello.kl`:
+   ```klar
+   fn main() -> i32 {
+       println("hi")
+       return 0
+   }
+   ```
+2. `klar build hello.kl --target wasi -o hello.wasm`
+
+**Expected:** `hello.wasm` is built with a `_start` entry point.
+
+**Actual:** (2026-12-31, compiler built 2026-12-29, macOS arm64) `wasm-ld: error: entry
+symbol not defined (pass --no-entry to suppress): _start`, then `Linker error: Linker
+failed.` The same file builds with `--target wasm`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** Philip's question about WebAssembly support, 2026-12-31; reproduced with the
+steps above.
