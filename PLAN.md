@@ -243,13 +243,15 @@ in user programs first, then checker/contract correctness, then tooling, then de
       So are a loop variable, a match binding and a local of type `T` in a generic body,
       whose type name codegen does not know (rule: docs/language/generics.md § the
       `sum_all` example, which calls a trait method on a `T` loop variable)
+      So is a trait method called inside a generic impl, `impl#[T: Named] Box#[T]`; its failing
+      test is committed before any fix code, the test lock lifted once for it (Philip, 2026-12-31)
       Methods on a generic enum are out: on a plain variable they already stop the build,
       because their bodies are never compiled, another cause; filed as Bug KL-SMC6
       (code: `src/codegen/emit.zig:1919`)
       A call whose method cannot be found stops the build with `InvalidAST`, as a missing
       method function does today, instead of giving 0 (code: `src/codegen/emit.zig:12525`)
       Verified by: both bugs' steps to reproduce against their Expected
-      Reviewed: 2026-12-29 fd92d5d3 (gaps 4, Philip 0)
+      Reviewed: 2026-12-31 85a0f4de (gaps 5, Philip 1)
 - [ ] KL-9QDB Generic enum payload type in a match arm — Bug KL-AUEV: the payload stays type `T`, so
       printing it segfaults natively and using it as an `i32` is refused
       (`checkVariantPattern`, `src/checker/patterns.zig`). (blocks Phase 1: the tagged
