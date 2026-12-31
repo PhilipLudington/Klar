@@ -3851,3 +3851,32 @@ declared above it in the same impl. The same shape on a plain struct works.
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** writing the test for Bug KL-CAZP, 2026-12-31.
+
+---
+
+## [ ] Bug KL-52BX: Native lays out a struct field of type `Range`, `BufReader` or `BufWriter` as one pointer, and storing the value overwrites the stack
+
+**Status:** Open
+
+**System:** native layout of declared types — `typeExprToLLVM` (`src/codegen/emit.zig`)
+
+**Description:** `typeExprToLLVM` has no case for these three generic types and falls through
+to "return pointer as placeholder". A buffered reader or writer is more than 8 KB, so building
+the struct writes that much past an 8-byte field. A parameter, return type or list element of
+these types goes through the same function; those were not tried. A method called on such a
+field stops the build with `UnsupportedFeature` until this is fixed (`emitMethodCall`).
+
+**Steps to reproduce:**
+1. `struct W { w: BufWriter#[File] }`, `main`: `var f: File = File.open("/tmp/w.txt", "w")! ⏎ var w: W = W { w: BufWriter.new#[File](f) } ⏎ w.w.write_string("one")! ⏎ w.w.flush()! ⏎ println("ok")`
+2. `klar check` passes; `klar run` it.
+3. `struct H { r: Range#[i32] }`, `main`: `var h: H = H { r: 0..3 } ⏎ let a: ?i32 = h.r.next() ⏎ println("{a!}")`; `klar run` it.
+
+**Expected:** step 2 prints `ok` and the file holds `one`; step 3 prints `0`.
+
+**Actual:** (2026-12-31, macOS arm64) both stop with `Codegen error: UnsupportedFeature`.
+Without the method calls the build passes, and `klar build --emit-llvm` shows
+`store { ptr, [8192 x i8], i32 }` into a field of a `{ ptr }` struct.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** probes for Bug KL-AX5R, 2026-12-31.

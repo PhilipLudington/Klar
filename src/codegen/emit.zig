@@ -11146,8 +11146,18 @@ pub const Emitter = struct {
             return self.emitUserDefinedMethod(method, found);
         }
 
-        // Emit the object
-        const object = try self.emitExpr(method.object);
+        // Emit the object. The I/O and range methods work on the receiver's storage, so one
+        // that is not a variable is emitted as a place (`h.reader.read_line()`).
+        const place: ?Place = if (method.object != .identifier and self.isStoredReceiver(method))
+            try self.throughReference(try self.emitPlace(method.object))
+        else
+            null;
+        // A declared Range, BufReader or BufWriter that is not a variable is laid out as a bare
+        // pointer (Bug KL-52BX), too small for its methods to work on.
+        if (place) |p| if (llvm.getTypeKind(p.ty) == llvm.c.LLVMPointerTypeKind and !self.receiverIs(method, .file)) {
+            return unsupportedFeatureDebug(@src());
+        };
+        const object = if (place) |p| self.builder.buildLoad(p.ty, p.ptr, "receiver") else try self.emitExpr(method.object);
         const object_type = llvm.typeOf(object);
 
         // Check for array/slice methods FIRST (before Cell methods which also have .get())
@@ -11805,9 +11815,9 @@ pub const Emitter = struct {
         }
 
         // Check for Range methods
-        if (self.isRangeExpr(method.object)) {
+        if (self.isRangeExpr(method.object) or self.receiverIs(method, .range)) {
             // For Range methods, we need the alloca pointer, not the loaded value
-            const range_ptr = if (method.object == .identifier) blk: {
+            const range_ptr = if (place) |p| p.ptr else if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value; // This is the alloca pointer
                 }
@@ -12159,9 +12169,9 @@ pub const Emitter = struct {
         }
 
         // Check for File methods
-        if (self.isFileExpr(method.object)) {
+        if (self.isFileExpr(method.object) or self.receiverIs(method, .file)) {
             // For File methods, we need the alloca pointer to get the FILE* handle
-            const file_ptr = if (method.object == .identifier) blk: {
+            const file_ptr = if (place) |p| p.ptr else if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
@@ -12194,7 +12204,7 @@ pub const Emitter = struct {
         }
 
         // Check for Stdout methods
-        if (self.isStdoutExpr(method.object)) {
+        if (self.isStdoutExpr(method.object) or self.receiverIs(method, .stdout_handle)) {
             if (std.mem.eql(u8, method.method_name, "write")) {
                 if (method.args.len != 1) return EmitError.InvalidAST;
                 const buf_val = try self.emitExpr(method.args[0]);
@@ -12211,7 +12221,7 @@ pub const Emitter = struct {
         }
 
         // Check for Stderr methods
-        if (self.isStderrExpr(method.object)) {
+        if (self.isStderrExpr(method.object) or self.receiverIs(method, .stderr_handle)) {
             if (std.mem.eql(u8, method.method_name, "write")) {
                 if (method.args.len != 1) return EmitError.InvalidAST;
                 const buf_val = try self.emitExpr(method.args[0]);
@@ -12228,7 +12238,7 @@ pub const Emitter = struct {
         }
 
         // Check for Stdin methods
-        if (self.isStdinExpr(method.object)) {
+        if (self.isStdinExpr(method.object) or self.receiverIs(method, .stdin_handle)) {
             if (std.mem.eql(u8, method.method_name, "read")) {
                 if (method.args.len != 1) return EmitError.InvalidAST;
                 const buf_val = try self.emitExpr(method.args[0]);
@@ -12311,9 +12321,9 @@ pub const Emitter = struct {
         }
 
         // Check for Path methods
-        if (self.isPathExpr(method.object)) {
+        if (self.isPathExpr(method.object) or self.receiverIs(method, .path)) {
             // Get the alloca pointer for the Path struct
-            const path_ptr = if (method.object == .identifier) blk: {
+            const path_ptr = if (place) |p| p.ptr else if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
@@ -12351,9 +12361,9 @@ pub const Emitter = struct {
         }
 
         // Check for BufReader methods
-        if (self.isBufReaderExpr(method.object)) {
+        if (self.isBufReaderExpr(method.object) or self.receiverIs(method, .buf_reader)) {
             // Get the alloca pointer for the BufReader
-            const br_ptr = if (method.object == .identifier) blk: {
+            const br_ptr = if (place) |p| p.ptr else if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
@@ -12387,9 +12397,9 @@ pub const Emitter = struct {
         }
 
         // Check for BufWriter methods
-        if (self.isBufWriterExpr(method.object)) {
+        if (self.isBufWriterExpr(method.object) or self.receiverIs(method, .buf_writer)) {
             // Get the alloca pointer for the BufWriter
-            const bw_ptr = if (method.object == .identifier) blk: {
+            const bw_ptr = if (place) |p| p.ptr else if (method.object == .identifier) blk: {
                 if (self.named_values.get(method.object.identifier.name)) |local| {
                     break :blk local.value;
                 }
@@ -12437,6 +12447,21 @@ pub const Emitter = struct {
             .reference => |r| self.concreteType(r.inner),
             .type_var => |v| self.monoTypeArg(v.name) orelse ty,
             else => ty,
+        };
+    }
+
+    /// Whether the checker recorded a receiver of this kind.
+    fn receiverIs(self: *Emitter, method: *const ast.MethodCall, kind: std.meta.Tag(types.Type)) bool {
+        const receiver = method.receiver_type orelse return false;
+        return self.concreteType(receiver) == kind;
+    }
+
+    /// Whether the receiver's builtin methods read or change its storage.
+    fn isStoredReceiver(self: *Emitter, method: *const ast.MethodCall) bool {
+        const receiver = method.receiver_type orelse return false;
+        return switch (self.concreteType(receiver)) {
+            .range, .file, .path, .buf_reader, .buf_writer => true,
+            else => false,
         };
     }
 
