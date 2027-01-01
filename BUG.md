@@ -3907,3 +3907,58 @@ Without the method calls the build passes, and `klar build --emit-llvm` shows
 **Verified by:** the steps above against **Expected**.
 
 **Found by:** probes for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-3UY2: Native stores a `Path` in a List slot half its size, so `join` on an element loses its argument
+
+**Status:** Open
+
+**System:** native layout of checked types — `typeToLLVM`, `getSizeOfKlarType` (`src/codegen/emit.zig`)
+
+**Description:** A `Path` is `{ ptr, i32, i32 }`, 16 bytes (`getPathStructType`), but
+`typeToLLVM` gives `.path` the 8-byte String layout and `getSizeOfKlarType` says 8. A List
+of Paths therefore has 8-byte slots, and each `push` writes over the next slot. The length
+that `join` reads is then the next element's pointer. `to_string()` reads only the pointer,
+so it looks right.
+
+**Steps to reproduce:**
+1. `main`: `var l: List#[Path] = List.new#[Path]() ⏎ var i: i32 = 0 ⏎ while i < 9 { l.push(Path.new("zz")) ⏎ i = i + 1 } ⏎ let q: Path = l[0].join("x") ⏎ println(q.to_string())`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `zz/x`.
+
+**Actual:** (2027-01-01, macOS arm64) `zz`. With one element it prints `zz/x`. At 816f459,
+before Bug KL-AX5R's fix, both segfault.
+
+When this is fixed, an argument to `join` that grows the List needs the care a `File`
+element gets in `emitMethodCall`: the receiver is copied before the argument runs.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-fix on fix/bug-kl-ax5r-method-receivers, 2027-01-01.
+
+---
+
+## [ ] Bug KL-8RE7: Native does not build a struct field read straight off an unwrap, `o!.s`
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the build stops with an error, and binding the unwrap to a `let`
+first works
+
+**System:** native field access — `emitFieldAccess` (`src/codegen/emit.zig`)
+
+**Description:** `klar check` accepts `o!.s` and the native build stops. A by-value method on
+it, `o!.s.get()`, stops the same way; a `ref self` method works since Bug KL-AX5R's fix.
+
+**Steps to reproduce:**
+1. `struct S { v: i32 }`, `struct B { s: S }`, `main`: `let o: ?B = Some(B { s: S { v: 42 } }) ⏎ let s: S = o!.s ⏎ println("{s.v}")`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `42`.
+
+**Actual:** (2027-01-01, macOS arm64) `Codegen error: UnsupportedFeature`; the same at 816f459.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-fix on fix/bug-kl-ax5r-method-receivers, 2027-01-01.

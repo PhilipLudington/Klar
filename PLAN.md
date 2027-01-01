@@ -342,6 +342,12 @@ in user programs first, then checker/contract correctness, then tooling, then de
       test "silently does the wrong thing"; decision:
       `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
       Verified by: Bug KL-52BX's steps to reproduce against its Expected
+- [ ] KL-2B6B Native layout of a `Path` in a List — Bug KL-3UY2: the slot is 8 bytes and a `Path` is
+      16, so pushing writes past the buffer and `l[0].join("x")` silently loses `/x`
+      (`typeToLLVM`, `src/codegen/emit.zig`). (blocks Phase 1: the tagged release, by the test
+      "silently does the wrong thing"; decision:
+      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      Verified by: Bug KL-3UY2's steps to reproduce against its Expected
 
 **Docs checks (Philip, 2026-12-29: after the 13 lines above that block v0.6.0)**
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
