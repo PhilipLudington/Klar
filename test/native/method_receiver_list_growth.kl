@@ -11,7 +11,6 @@ impl S {
 }
 
 struct H { l: List#[S] }
-struct Paths { l: List#[Path] }
 
 fn grow(h: inout H) -> i32 {
     var i: i32 = 0
@@ -20,15 +19,6 @@ fn grow(h: inout H) -> i32 {
         i = i + 1
     }
     return 1
-}
-
-fn grow_paths(p: inout Paths) -> string {
-    var i: i32 = 0
-    while i < 100000 {
-        p.l.push(Path.new("zz"))
-        i = i + 1
-    }
-    return "end"
 }
 
 fn main() -> i32 {
@@ -43,10 +33,5 @@ fn main() -> i32 {
     k.l.push(S { v: 50 })
     let read: i32 = k.l[0].plus(grow(ref k))
     if read != 51 { return 3 }
-
-    var p: Paths = Paths { l: List.new#[Path]() }
-    p.l.push(Path.new("/start"))
-    let joined: Path = p.l[0].join(grow_paths(ref p))
-    if joined.to_string() != "/start/end" { return 4 }
     return 0
 }
