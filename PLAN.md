@@ -328,30 +328,30 @@ in user programs first, then checker/contract correctness, then tooling, then de
 - [ ] KL-WV2C Generic enum methods — Bug KL-SMC6: calling a method on a generic enum passes check,
       then the build stops with `InvalidAST`; the method is never compiled for the enum's type
       arguments (`declareImplMethods`, `src/codegen/emit.zig:1919`). (blocks Phase 1: the
-      tagged release, by the test "passes check, then fails to build"; decision:
-      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      tagged release, by the test "passes check, then fails to build"; Philip, 2027-01-01;
+      decision: `docs/decisions/2027-01-01-four-more-native-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-SMC6's steps to reproduce against its Expected
 - [ ] KL-32JK Native `String` interpolation — Bug KL-78BJ: `"{s}"` with a `String` prints a memory
       address, silently (`src/codegen/emit.zig`). (blocks Phase 1: the tagged release, by the
-      test "silently does the wrong thing"; decision:
-      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      test "silently does the wrong thing"; Philip, 2027-01-01;
+      decision: `docs/decisions/2027-01-01-four-more-native-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-78BJ's steps to reproduce against its Expected
 - [ ] KL-FENS Native layout of `Range`, `BufReader` and `BufWriter` fields — Bug KL-52BX: a struct
       holding one gets a pointer-sized field, and storing the value overwrites the stack
       (`typeExprToLLVM`, `src/codegen/emit.zig`). (blocks Phase 1: the tagged release, by the
-      test "silently does the wrong thing"; decision:
-      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      test "silently does the wrong thing"; Philip, 2027-01-01;
+      decision: `docs/decisions/2027-01-01-four-more-native-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-52BX's steps to reproduce against its Expected
 - [ ] KL-2B6B Native layout of a `Path` in a List — Bug KL-3UY2: the slot is 8 bytes and a `Path` is
       16, so pushing writes past the buffer and `l[0].join("x")` silently loses `/x`
       (`typeToLLVM`, `src/codegen/emit.zig`). (blocks Phase 1: the tagged release, by the test
-      "silently does the wrong thing"; decision:
-      `docs/decisions/2026-12-29-which-pilot-bugs-block-v0.6.0.md` § How each was judged)
+      "silently does the wrong thing"; Philip, 2027-01-01;
+      decision: `docs/decisions/2027-01-01-four-more-native-bugs-block-v0.6.0.md`)
       Verified by: Bug KL-3UY2's steps to reproduce against its Expected
 
-**Docs checks (Philip, 2026-12-29: after the 13 lines above that block v0.6.0)**
+**Docs checks (Philip, 2026-12-29: after the lines above that block v0.6.0)**
 - [ ] KL-BXAS Docs examples as tests — every ```klar block in docs/ is run; its `// Error:` comments must match a check error and its stated output must match, in each backend (check, build, run --vm, run --interpret). A block that cannot run is marked as such. (Philip, 2026-10-23; see docs/decisions/2026-10-23-spec-conformance.md)
-      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH and KL-CRME (Philip, 2026-12-29)
+      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH, KL-CRME, KL-WV2C, KL-32JK, KL-FENS and KL-2B6B (Philip, 2026-12-29; the last four 2027-01-01)
       Done means every docs page with examples (47 on 2026-12-29) is covered, in one change
       (Philip, 2026-12-29).
       A block that only lacks a surrounding `main` gets it from the runner and carries no link
@@ -391,7 +391,7 @@ in user programs first, then checker/contract correctness, then tooling, then de
       output comments
       Reviewed: 2026-12-29 7d9acf4b (gaps 17, Philip 2)
 - [ ] KL-FU6U Spec conformance sweep — for every rule docs/ states in words, a small program run through check, build, VM, interpreter and REPL; every mismatch filed to BUG.md; the programs kept as tests. Swept so far: control-flow.md, error-handling.md and enums.md under docs/language/ (tests in PRs 99, 100, 101; mismatches filed 2026-12-24). (Philip, 2026-10-23; same record)
-      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH and KL-CRME (Philip, 2026-12-29)
+      Needs: KL-AACA, KL-PCCF, KL-9QDB, KL-VSFN, KL-385A, KL-G98J, KL-KXU2, KL-G9JE, KL-7JXU, KL-YAMY, KL-XXVN, KL-YHYH, KL-CRME, KL-WV2C, KL-32JK, KL-FENS and KL-2B6B (Philip, 2026-12-29; the last four 2027-01-01)
       One docs page per branch. Left under docs/language/: basics, functions, generics,
       modules, structs, traits; then docs/types/, memory/, advanced/, stdlib/, appendix/ and
       getting-started/.
@@ -623,7 +623,7 @@ other (`build.zig.zon` says 0.4.0, `src/version.zig` says 0.5.0).
       collections, strings, file and process I/O — can hit the bug. Lines that fail the
       test stay after the tag and go in Known issues. Philip approves the set. (completed
       2026-10-17: Bugs 99, 106, 107, 108 with Bug 7, 34, 5, 63, 49 — the "v0.6.0 cut set"
-      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip; Bugs KL-WDUT, KL-KFGV, KL-YT4V, KL-5DAK, KL-JT4F, KL-XPHR, KL-W8AW, KL-WRV9, KL-YTH3, KL-FZTG and KL-JD7Y added 2026-12-29, judged at Philip's request; Bug KL-WXR7 added 2026-12-29 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
+      group at the top of Next Up; Bug 111 added 2026-10-17 by Philip; Bug 113 added 2026-10-17 by Philip; Bug 114 added 2026-10-17 by Philip; Bugs 44, 56 and 51 added 2026-10-25 by Philip; Bugs KL-5Z3F, KL-AX5R, KL-CAZP, KL-AUEV, KL-56AA and KL-D9NH added 2026-12-22 by Philip; Bugs KL-WDUT, KL-KFGV, KL-YT4V, KL-5DAK, KL-JT4F, KL-XPHR, KL-W8AW, KL-WRV9, KL-YTH3, KL-FZTG and KL-JD7Y added 2026-12-29, judged at Philip's request; Bug KL-WXR7 added 2026-12-29 by Philip; Bugs KL-SMC6, KL-78BJ, KL-52BX and KL-3UY2 added 2027-01-01 by Philip. Networking Bugs 8, 13, 64 left out, since the trial
       project does no networking for now; add them if that changes.)
 - [ ] KL-54DQ Land the cut set through the normal Next Up flow; the cut is the first `main`
       commit after the last of them where `./run-tests.sh` is green and the nightly CI
