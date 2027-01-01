@@ -2309,13 +2309,15 @@ wrong program, and `list.get(0)` or `list.len()` does the same job
 `klar_list_first`. That function exists only in `src/runtime/list.zig`
 (`export fn klar_list_first`, `:151`), which is not linked into a native program, so the
 link fails. The other ten `getOrDeclareList*` externs (`klar_list_get`,
-`klar_list_clone`, …) are declared the same way; whether any of them is reachable from a
-Klar program was not checked.
+`klar_list_clone`, …) are declared the same way. `clear()` is reachable too: `emitListClear`
+calls `klar_list_clear`, and the link fails the same way (2027-01-01, found by /qa-review on
+fix/bug-kl-ax5r-method-receivers). The others were not checked.
 
 **Steps to reproduce:**
 1. In `main`: `let words: List#[i32] = List.new#[i32]()`, `words.push(1)`,
    `let first: ?i32 = words.first()`.
 2. `klar build <file> -o build/p`.
+3. The same with `var l: List#[i32] = List.new#[i32]()`, `l.push(1)`, `l.clear()`.
 
 **Expected:** `Built build/p`, and the program reads `Some(1)`.
 
