@@ -11148,7 +11148,7 @@ pub const Emitter = struct {
 
         // Emit the object. The I/O and range methods work on the receiver's storage, so one
         // that is not a variable is emitted as a place (`h.reader.read_line()`).
-        const place: ?Place = if (method.object != .identifier and self.isStoredReceiver(method))
+        var place: ?Place = if (method.object != .identifier and self.isStoredReceiver(method))
             try self.throughReference(try self.emitPlace(method.object))
         else
             null;
@@ -11159,6 +11159,12 @@ pub const Emitter = struct {
         };
         const object = if (place) |p| self.builder.buildLoad(p.ty, p.ptr, "receiver") else try self.emitExpr(method.object);
         const object_type = llvm.typeOf(object);
+        // An argument may grow the List a File is in, so work on a copy of the handle. Not a
+        // Path: a List gives one less room than it needs (Bug KL-3UY2), so a copy loses part.
+        if (place) |*p| if (p.list != null and method.args.len > 0 and self.receiverIs(method, .file)) {
+            p.ptr = self.buildEntryBlockAlloca(p.ty, "receiver.tmp");
+            _ = self.builder.buildStore(object, p.ptr);
+        };
 
         // Check for array/slice methods FIRST (before Cell methods which also have .get())
         if (self.isArrayExpr(method.object) or self.isSliceExpr(method.object)) {
@@ -11346,14 +11352,19 @@ pub const Emitter = struct {
                 }
                 if (std.mem.eql(u8, method.method_name, "append")) {
                     if (method.args.len != 1) return EmitError.InvalidAST;
-                    const other_str = try self.emitExpr(method.args[0]);
                     const other_ptr = if (method.args[0] == .identifier) other_blk: {
                         if (self.named_values.get(method.args[0].identifier.name)) |local| {
                             break :other_blk local.value;
                         }
-                        break :other_blk other_str;
-                    } else other_str;
-                    return self.emitStringAppend(ptr, other_ptr);
+                        break :other_blk null;
+                    } else null;
+                    return self.emitStringAppend(ptr, other_ptr orelse value_blk: {
+                        // Not a variable: append reads through a pointer, so store it first
+                        const other_val = try self.emitExpr(method.args[0]);
+                        const other_tmp = self.buildEntryBlockAlloca(self.getStringStructType(), "str.arg.tmp");
+                        _ = self.builder.buildStore(other_val, other_tmp);
+                        break :value_blk other_tmp;
+                    });
                 }
                 if (std.mem.eql(u8, method.method_name, "as_str")) {
                     return self.emitStringAsStr(ptr);
@@ -12450,6 +12461,46 @@ pub const Emitter = struct {
         };
     }
 
+    /// A type as the monomorphized body being emitted sees it: each generic parameter in it,
+    /// at any depth, replaced by its concrete type.
+    fn substituteTypeArgs(self: *Emitter, ty: types.Type) types.Type {
+        if (self.mono_type_args.len == 0) return ty;
+        const tc = @constCast(self.type_checker orelse return ty);
+        var args: std.AutoHashMapUnmanaged(u32, types.Type) = .empty;
+        defer args.deinit(self.allocator);
+        self.collectTypeArgs(ty, &args) catch return ty;
+        // An instance of a generic type goes by its mangled name, which this does not build
+        const concrete = tc.substituteTypeParams(ty, args) catch return ty;
+        return if (concrete == .applied) ty else concrete;
+    }
+
+    /// The concrete type of each generic parameter in `ty`, by the parameter's id. The
+    /// checker gives a parameter a new id each time it opens its scope, so names are matched.
+    fn collectTypeArgs(self: *Emitter, ty: types.Type, args: *std.AutoHashMapUnmanaged(u32, types.Type)) !void {
+        switch (ty) {
+            .type_var => |v| if (self.monoTypeArg(v.name)) |concrete| try args.put(self.allocator, v.id, concrete),
+            .optional => |inner| try self.collectTypeArgs(inner.*, args),
+            .range => |r| try self.collectTypeArgs(r.element_type, args),
+            .result => |r| {
+                try self.collectTypeArgs(r.ok_type, args);
+                try self.collectTypeArgs(r.err_type, args);
+            },
+            .map => |m| {
+                try self.collectTypeArgs(m.key, args);
+                try self.collectTypeArgs(m.value, args);
+            },
+            .tuple => |t| for (t.elements) |element| try self.collectTypeArgs(element, args),
+            .applied => |a| for (a.args) |arg| try self.collectTypeArgs(arg, args),
+            .function => |f| {
+                for (f.params) |param| try self.collectTypeArgs(param, args);
+                try self.collectTypeArgs(f.return_type, args);
+            },
+            inline .array, .slice, .list, .set, .sender, .receiver => |c| try self.collectTypeArgs(c.element, args),
+            inline .reference, .rc, .weak_rc, .arc, .weak_arc, .cell, .buf_reader, .buf_writer, .cptr, .copt_ptr => |c| try self.collectTypeArgs(c.inner, args),
+            else => {},
+        }
+    }
+
     /// Whether the checker recorded a receiver of this kind.
     fn receiverIs(self: *Emitter, method: *const ast.MethodCall, kind: std.meta.Tag(types.Type)) bool {
         const receiver = method.receiver_type orelse return false;
@@ -12517,6 +12568,8 @@ pub const Emitter = struct {
         klar: ?types.Type = null,
         /// The struct's name, when known, for the same
         struct_name: ?[]const u8 = null,
+        /// The List whose buffer holds the place. Growing the List moves the buffer.
+        list: ?struct { header: llvm.ValueRef, data: llvm.ValueRef } = null,
 
         fn structName(place: Place) ?[]const u8 {
             if (place.struct_name) |name| return name;
@@ -12555,6 +12608,7 @@ pub const Emitter = struct {
                     .ty = llvm.c.LLVMStructGetTypeAtIndex(base.ty, index),
                     .klar = klar,
                     .struct_name = if (klar == null and tuple_index == null) self.lookupFieldStructTypeName(struct_name.?, f.field_name) else null,
+                    .list = base.list,
                 };
             },
             .index => |idx| return self.emitElementPlace(idx),
@@ -12610,7 +12664,8 @@ pub const Emitter = struct {
         const base = try self.throughReference(try self.emitPlace(idx.object));
         const index_val = try self.emitExpr(idx.index);
         const index_signed = self.isExprSigned(idx.index);
-        const container = base.klar orelse return unsupportedFeatureDebug(@src());
+        const recorded = if (idx.object_type) |ty| self.concreteType(self.substituteTypeArgs(ty)) else null;
+        const container = base.klar orelse recorded orelse return unsupportedFeatureDebug(@src());
         const ptr_type = llvm.Types.pointer(self.ctx);
 
         switch (container) {
@@ -12622,6 +12677,7 @@ pub const Emitter = struct {
                     .ptr = self.builder.buildGEP(base.ty, base.ptr, &indices, "place.elem"),
                     .ty = llvm.c.LLVMGetElementType(base.ty),
                     .klar = a.element,
+                    .list = base.list,
                 };
             },
             .slice, .list => {
@@ -12641,10 +12697,25 @@ pub const Emitter = struct {
                     .ptr = llvm.c.LLVMBuildGEP2(self.builder.ref, element_ty, data, &indices, 1, "place.elem"),
                     .ty = element_ty,
                     .klar = element,
+                    .list = if (is_list) .{ .header = storage, .data = data } else null,
                 };
             },
             else => return unsupportedFeatureDebug(@src()),
         }
+    }
+
+    /// The address of `place` now, after code that may have grown the List holding it: the
+    /// same offset in the buffer the List has now.
+    fn currentAddress(self: *Emitter, place: Place) llvm.ValueRef {
+        const list = place.list orelse return place.ptr;
+        const i64_type = llvm.Types.int64(self.ctx);
+        const old_ptr = llvm.c.LLVMBuildPtrToInt(self.builder.ref, place.ptr, i64_type, "place.old_ptr");
+        const old_data = llvm.c.LLVMBuildPtrToInt(self.builder.ref, list.data, i64_type, "place.old_data");
+        const offset = self.builder.buildSub(old_ptr, old_data, "place.offset");
+        const data_ptr = llvm.c.LLVMBuildStructGEP2(self.builder.ref, self.getListHeaderType(), list.header, 0, "place.data_ptr");
+        const data = self.builder.buildLoad(llvm.Types.pointer(self.ctx), data_ptr, "place.data");
+        var indices = [_]llvm.ValueRef{offset};
+        return llvm.c.LLVMBuildGEP2(self.builder.ref, llvm.Types.int8(self.ctx), data, &indices, 1, "place.now");
     }
 
     /// The Klar type of an expression, `.unknown` when codegen cannot tell. The checker's
@@ -12654,7 +12725,7 @@ pub const Emitter = struct {
         if (expr == .grouped) return self.exprKlarType(tc, expr.grouped.expr);
         if (expr == .method_call) {
             if (expr.method_call.result_type) |result| {
-                const concrete = if (result == .type_var) self.concreteType(result) else result;
+                const concrete = self.substituteTypeArgs(result);
                 if (!@constCast(tc).containsTypeVar(concrete)) return concrete;
             }
             if (self.findUserMethod(expr.method_call)) |found| {
@@ -12664,6 +12735,21 @@ pub const Emitter = struct {
                 else
                     found.method.func_type;
                 return func_type.function.return_type;
+            }
+        }
+        if (expr == .postfix) {
+            if (expr.postfix.result_type) |result| {
+                const concrete = self.substituteTypeArgs(result);
+                if (!@constCast(tc).containsTypeVar(concrete)) return concrete;
+            }
+        }
+        if (expr == .index) {
+            if (expr.index.object_type) |container| {
+                const element: types.Type = switch (self.concreteType(self.substituteTypeArgs(container))) {
+                    inline .array, .slice, .list => |c| c.element,
+                    else => .unknown,
+                };
+                if (element != .unknown and !@constCast(tc).containsTypeVar(element)) return element;
             }
         }
         if (expr == .field) {
@@ -12694,12 +12780,16 @@ pub const Emitter = struct {
         // Build arguments: self (if needed) + actual arguments
         var args = std.ArrayListUnmanaged(llvm.ValueRef).empty;
         defer args.deinit(self.allocator);
+        var self_place: ?Place = null;
 
         if (struct_method.has_self) {
             const params = struct_method.func_type.function.params;
-            const self_value = if (params.len > 0 and params[0] == .reference)
+            if (params.len > 0 and params[0] == .reference) {
                 // By reference: the receiver's own storage, so `inout self` changes the original
-                (try self.throughReference(try self.emitPlace(method.object))).ptr
+                self_place = try self.throughReference(try self.emitPlace(method.object));
+            }
+            const self_value = if (self_place) |place|
+                place.ptr
             else
                 try self.emitSelfValue(method.object, llvm.typeOf(llvm.getParam(callee, 0)));
             args.append(self.allocator, self_value) catch return EmitError.OutOfMemory;
@@ -12713,6 +12803,9 @@ pub const Emitter = struct {
             const arg_val = try self.emitExpr(arg);
             args.append(self.allocator, arg_val) catch return EmitError.OutOfMemory;
         }
+        if (self_place) |place| if (method.args.len > 0) {
+            args.items[0] = self.currentAddress(place);
+        };
 
         // Call the method
         const fn_type = llvm.c.LLVMGlobalGetValueType(callee);

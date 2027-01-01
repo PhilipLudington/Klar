@@ -222,6 +222,8 @@ pub const Postfix = struct {
     operand: Expr,
     op: PostfixOp,
     span: Span,
+    /// The unwrapped type, set by the checker for codegen, as on `MethodCall`.
+    result_type: ?types.Type = null,
 };
 
 pub const PostfixOp = enum {
@@ -240,6 +242,8 @@ pub const Index = struct {
     object: Expr,
     index: Expr,
     span: Span,
+    /// What is indexed, set by the checker for codegen, as on `MethodCall`.
+    object_type: ?types.Type = null,
 };
 
 pub const Field = struct {

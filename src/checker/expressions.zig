@@ -238,7 +238,11 @@ pub fn checkExprWithHint(tc: anytype, expr: ast.Expr, hint: ?Type) Type {
         },
         .binary => |b| checkBinary(tc, b),
         .unary => |u| checkUnary(tc, u),
-        .postfix => |p| checkPostfix(tc, p),
+        .postfix => |p| blk: {
+            const result = checkPostfix(tc, p);
+            methods.recordType(&p.result_type, result);
+            break :blk result;
+        },
         .call => |c| blk: {
             // Set expected_type for Ok/Err type inference
             const prev_expected = tc.expected_type;
@@ -1143,6 +1147,7 @@ pub fn checkEnumLiteral(tc: anytype, lit: *ast.EnumLiteral) Type {
 
 pub fn checkIndex(tc: anytype, idx: *ast.Index) Type {
     const object_type = checkExpr(tc, idx.object);
+    methods.recordType(&idx.object_type, object_type);
     const index_type = checkExpr(tc, idx.index);
 
     // Index must be integer
