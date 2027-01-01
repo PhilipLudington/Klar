@@ -744,6 +744,17 @@ application-language peers; C and Rust the performant ones. Decision record:
       While writing the method, check whether Klar has a debug-only construct that can
       erase a side effect in release builds (Bun lost one inside `debug_assert!`); if it
       does, that is a `BUG.md` entry, not part of this task.
+      Error recovery (Philip, 2026-12-31; scratchpad mail `error-recovery-score`): the
+      method also covers (1) a recovery score per compiler error message: whether the
+      agent's next edit fixed it, how many tries it took, and whether the agent gave up or
+      worked around it (the recorded runs may supply this); and (2) a rerun step: keep the
+      broken files the runs produced, give the same files to an agent again after a message
+      is reworded, and keep the new wording only if it recovers in fewer tries. The rerun
+      needs only Klar, so it can be a small separate step after the scored comparison;
+      Klar's messages must not change partway through the scored runs. Source: OrcDev,
+      "New programming language dropped and developers went wild", 2026-12-25, at 2:54 (the
+      Blood team tests its compiler errors on coding agents; no results shown, so the
+      benefit is unproven).
 - [ ] KL-ZH6C Write the task set and its hidden tests; check each test set against a hand-written
       reference solution in at least one language before any agent sees the task.
 - [ ] KL-ZMTZ Build `benchmarks/ai-eval/run.sh` and run one task × every language × one repeat
