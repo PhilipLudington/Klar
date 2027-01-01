@@ -13,6 +13,7 @@ const std = @import("std");
 const ast = @import("../ast.zig");
 const types = @import("../types.zig");
 const meta_validation = @import("meta_validation.zig");
+const methods = @import("methods.zig");
 const Type = types.Type;
 const Span = ast.Span;
 
@@ -516,6 +517,8 @@ fn checkCStrFromPtr(tc: anytype, method: *ast.MethodCall) Type {
 /// Check for builtin method calls on various types.
 /// Returns the result type if this is a builtin method, null otherwise.
 pub fn checkBuiltinMethod(tc: anytype, method: *ast.MethodCall, object_type: Type) ?Type {
+    methods.recordType(&method.receiver_type, object_type);
+
     // Check purity constraints for builtin method calls
     if (tc.in_pure_function) {
         meta_validation.checkPureBuiltinMethodCall(tc, method.method_name, method.span);

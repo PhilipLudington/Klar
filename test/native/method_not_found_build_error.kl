@@ -1,0 +1,9 @@
+// Expected: build-error
+// Bug KL-AX5R: a method call codegen has no code for stops the build. It used to give 0.
+// `strong_count` is one that passes `klar check` (Bug KL-KJ34). When native gets it, replace it
+// here with another such call, or delete the file.
+
+fn main() -> i32 {
+    let r: Rc#[i32] = Rc.new(5)
+    return r.strong_count().as#[i32]
+}

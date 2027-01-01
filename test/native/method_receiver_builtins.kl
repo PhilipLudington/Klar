@@ -1,0 +1,53 @@
+// Bug KL-AX5R: a builtin method runs whatever its receiver is, and evaluates it once.
+
+struct Count { n: i32 }
+
+struct Doc { path: Path, file: File }
+
+fn items(count: inout Count) -> List#[i32] {
+    count.n = count.n + 1
+    let list: List#[i32] = List.new#[i32]()
+    list.push(5)
+    return list
+}
+
+fn text(count: inout Count) -> String {
+    count.n = count.n + 1
+    return "abc".to_string()
+}
+
+fn where_to() -> Path {
+    return Path.new("a/b.txt")
+}
+
+fn main() -> i32 {
+    // A call result: the call runs once
+    var count: Count = Count { n: 0 }
+    if items(ref count).len() != 1 { return 1 }
+    if count.n != 1 { return 2 }
+    if text(ref count).len() != 3 { return 3 }
+    if count.n != 2 { return 4 }
+
+    // The result of another builtin method
+    var m: Map#[string, i32] = Map.new#[string, i32]()
+    m.insert("a", 1)
+    m.insert("b", 2)
+    if m.keys().len() != 2 { return 5 }
+
+    // Path, on a call result and a field
+    if where_to().to_string() != "a/b.txt" { return 6 }
+    let name: ?string = where_to().file_name()
+    if name! != "b.txt" { return 7 }
+
+    let out: string = "/tmp/klar_method_receiver_builtins.txt"
+    var doc: Doc = Doc { path: Path.new(out), file: File.open(out, "w")! }
+    if doc.path.to_string() != out { return 8 }
+
+    // File, on a field
+    doc.file.write_string("one")!
+    doc.file.close()!
+    let content: String = File.read_to_string(out)!
+    if content.len() != 3 { return 9 }
+
+    return 0
+}

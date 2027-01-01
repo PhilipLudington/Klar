@@ -1,0 +1,17 @@
+// append() takes any String value, not only a variable. The text is read once, at the end:
+// as_str() hands the String's text over and leaves it empty.
+struct Tag { name: String }
+
+fn bracket() -> String { return String.from("[") }
+
+fn main() -> i32 {
+    var s: String = String.from("a")
+    s.append(bracket())
+    s.append("b".to_string())
+    s.append(String.from("]"))
+    let tag: Tag = Tag { name: String.from("!") }
+    s.append(tag.name)
+    if s.len() != 5 { return 1 }
+    if s.as_str() != "a[b]!" { return 2 }
+    return 0
+}

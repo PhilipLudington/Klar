@@ -2309,13 +2309,15 @@ wrong program, and `list.get(0)` or `list.len()` does the same job
 `klar_list_first`. That function exists only in `src/runtime/list.zig`
 (`export fn klar_list_first`, `:151`), which is not linked into a native program, so the
 link fails. The other ten `getOrDeclareList*` externs (`klar_list_get`,
-`klar_list_clone`, …) are declared the same way; whether any of them is reachable from a
-Klar program was not checked.
+`klar_list_clone`, …) are declared the same way. `clear()` is reachable too: `emitListClear`
+calls `klar_list_clear`, and the link fails the same way (2027-01-01, found by /qa-review on
+fix/bug-kl-ax5r-method-receivers). The others were not checked.
 
 **Steps to reproduce:**
 1. In `main`: `let words: List#[i32] = List.new#[i32]()`, `words.push(1)`,
    `let first: ?i32 = words.first()`.
 2. `klar build <file> -o build/p`.
+3. The same with `var l: List#[i32] = List.new#[i32]()`, `l.push(1)`, `l.clear()`.
 
 **Expected:** `Built build/p`, and the program reads `Some(1)`.
 
@@ -2857,9 +2859,19 @@ interpreter prints `42`); step 3 is refused: "expected i32, got T".
 
 ---
 
-## [ ] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
+## [x] Bug KL-AX5R: Native skips a method called directly on an enum literal or a call result, giving 0 or a crash
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** The checker records each method call's receiver and result types on the call
+(`src/ast.zig` `MethodCall`), and codegen finds every user method through one function,
+`findUserMethod` (`src/codegen/emit.zig`). An `inout self` method gets the address of the
+field or element itself (`emitPlace`). A call whose method is not found stops the build with
+`InvalidAST` instead of giving 0.
+
+**Test:** `test/native/method_receivers.kl`, `test/native/method_receiver_places.kl`; added
+with the fix, `test/native/method_receiver_builtins.kl` and
+`test/native/method_not_found_build_error.kl`.
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
@@ -2885,9 +2897,15 @@ the review of PR 102, 2026-12-24.
 
 ---
 
-## [ ] Bug KL-CAZP: Native gives a wrong value or a build failure for an enum passed to a trait-bounded generic function
+## [x] Bug KL-CAZP: Native gives a wrong value or a build failure for an enum passed to a trait-bounded generic function
 
-**Status:** Open
+**Status:** Fixed
+
+**Fix:** The same cause as Bug KL-AX5R, and the same function: `findUserMethod` replaces a
+type parameter by its concrete type in the body being emitted (`concreteType`), inside a
+generic function and inside a generic impl.
+
+**Test:** `test/native/trait_method_enum_bounds.kl`, `test/native/trait_method_generic_impl.kl`.
 
 **System:** native method calls — `emitMethodCall` (`src/codegen/emit.zig:11029`)
 
@@ -2907,6 +2925,32 @@ cause with Bug KL-AX5R; not confirmed.
 verification: "Call parameter type does not match function signature!".
 
 **Found by:** docs conformance pilot (KL-FU6U), enums.md, 2026-12-22 (PR 101).
+
+---
+
+## [ ] Bug KL-SMC6: A method on a generic enum passes `klar check` and fails native build
+
+**Status:** Open
+
+**System:** generic enum methods — `declareImplMethods` (`src/codegen/emit.zig:1919`),
+`checkMethodCallImpl`'s enum branch (`src/checker/checker.zig:4527`)
+
+**Description:** The checker resolves the call but records no concrete copy of the method for
+the enum's type arguments, as it does for a generic struct, so codegen has no function to call.
+
+**Steps to reproduce:**
+1. `enum MyOption#[T] { MySome(T), MyNone }`, `impl#[T] MyOption#[T] { fn is_some(self: MyOption#[T]) -> bool { … } }`,
+   `main`: `let m: MyOption#[i32] = MyOption#[i32]::MySome(1) ⏎ if m.is_some() { println("yes") }`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `yes` (docs/language/generics.md § Methods on Generic Enums; its `impl
+MyOption#[T]` without `impl#[T]` is refused by check, "undefined type 'T'").
+
+**Actual:** (2026-12-29, `816f459`) "Codegen error: InvalidAST", with no line number.
+
+**Verified by:** the steps above against Expected.
+
+**Found by:** the plan review of KL-PCCF, 2026-12-29; reproduced the same day.
 
 ---
 
@@ -3666,3 +3710,257 @@ struct's name is borrowed from the source, so only the generic case owns memory.
 
 **Found by:** /qa-review on fix/bug-kl-5z3f-rc-arc-alloc-size, 2026-12-29 —
 code-reviewer-a; reproduced with the steps above.
+
+---
+
+## [ ] Bug KL-WNC6: `klar build --target wasi` fails to link, though the CLI reference lists it as a target
+
+**Status:** Open
+
+**Deferred:** after v0.6.0 — WASI only, which the v0.6.0 trial does not target; the build
+fails with an error rather than producing a wrong program.
+
+**System:** wasm linking — `linkWasmTarget` (`src/codegen/linker.zig:585`)
+
+**Description:** For a WASI target the function passes `--entry _start` to `wasm-ld`, but
+the linked object defines no `_start` and nothing else that defines one is on the link
+line. `docs/getting-started/cli-reference.md` shows `--target wasi` as a working example;
+`docs/guides/wasm.md` marks it "(future)". Full WASI support is BACKLOG.md KL-UAUM.
+
+**Steps to reproduce:**
+1. Save as `hello.kl`:
+   ```klar
+   fn main() -> i32 {
+       println("hi")
+       return 0
+   }
+   ```
+2. `klar build hello.kl --target wasi -o hello.wasm`
+
+**Expected:** `hello.wasm` is built with a `_start` entry point.
+
+**Actual:** (2026-12-31, compiler built 2026-12-29, macOS arm64) `wasm-ld: error: entry
+symbol not defined (pass --no-entry to suppress): _start`, then `Linker error: Linker
+failed.` The same file builds with `--target wasm`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** Philip's question about WebAssembly support, 2026-12-31; reproduced with the
+steps above.
+
+---
+
+## [ ] Bug KL-78BJ: Native prints a memory address for a `String` inside an interpolation
+
+**Status:** Open
+
+**System:** native string interpolation — the interpolated-string emitter in
+`src/codegen/emit.zig`
+
+**Description:** `"{s}"` with `s: String` formats the value as a number. A `string` prints
+its text. The VM and the interpreter print the text for both.
+
+**Steps to reproduce:**
+1. `main`: `let s: String = "owned".to_string() ⏎ println("{s}")`
+2. `klar check` passes; `klar run` it. `"{n.to_string()}"` with `n: i32`, and `"{own()}"`
+   with a function returning `String`, behave the same.
+
+**Expected:** `owned`, as `klar run --vm` and `klar run --interpret` print.
+
+**Actual:** (2026-12-31, macOS arm64) a number that changes, such as `10321984`; exit 0.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** probes for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-KJ34: `strong_count()` on an `Rc` passes `klar check` and fails native build
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the build stops with an error, and a program needs the count only
+to inspect its own memory use
+
+**System:** native `Rc` and `Arc` methods — `emitMethodCall` (`src/codegen/emit.zig`)
+
+**Description:** The checker accepts `strong_count()` and `weak_count()` on reference-counted
+values, and `emit.zig` names neither. Before Bug KL-AX5R's fix the call gave 0.
+
+**Steps to reproduce:**
+1. `main`: `let r: Rc#[i32] = Rc.new(5) ⏎ return r.strong_count().as#[i32]`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** exit 1, the count of one reference.
+
+**Actual:** (2026-12-31) `Codegen error: InvalidAST`.
+
+**Verified by:** a run that prints the count, `1`, since a failed build exits 1 too.
+
+**Found by:** the not-found test for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-6UB5: An empty TOML table holds one entry with an empty key
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the TOML library only, and only for a program that counts or
+loops over a table's entries
+
+**System:** TOML table building — `toml_table`, the parser's root table and the table path
+functions (`stdlib/toml.kl`)
+
+**Description:** Seven places start a new table with `insert("", TomlValue::Bool(false))`, and
+nothing removes it, so `len()`, `keys()` and a loop see an entry the file does not have.
+Stringify skips the empty key, so a real `"" = 1` is lost there too. The eighth place, the
+inline table `{}`, was fixed with Bug KL-AX5R: `test/module/toml/main.kl` test 51 passed
+only because `m.keys().len()` always gave 0.
+
+**Steps to reproduce:**
+1. `import stdlib.toml.*`, then in `main` parse `"[empty]\n"` with `toml_parse`, take
+   `toml_get_table(v, "empty")` and print the table's `len()`.
+2. `klar run` it.
+
+**Expected:** `0`.
+
+**Actual:** (2026-12-31) `1`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** the full test run for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-32JN: Native `drop()` on a Map or Set does nothing
+
+**Status:** Open
+**Deferred:** after v0.6.0 — memory is kept until the program ends; no wrong value and no crash
+
+**System:** native Map and Set drop — `emitMethodCall`'s `drop` case, `emitMapDrop`,
+`emitSetDrop` (`src/codegen/emit.zig`)
+
+**Description:** The `drop` case returns before the Map and Set methods are reached, so
+`emitMapDrop` and `emitSetDrop` are never called. A List's `drop()` works.
+
+**Steps to reproduce:**
+1. `main`: `var m: Map#[string, i32] = Map.new#[string, i32]() ⏎ m.insert("a", 1) ⏎ m.drop()`
+2. `klar build --emit-llvm` it, with and without the `m.drop()` line, and compare the calls to
+   `free` in `main`.
+
+**Expected:** the version with `m.drop()` frees the map's storage.
+
+**Actual:** (2026-12-31) both have the same one call, the one that frees the old block when
+the map grows.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** reading `emitDropMethod` for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-VJYU: A method in a generic impl cannot call another method of the same type
+
+**Status:** Open
+**Deferred:** after v0.6.0 — refused by `klar check` with a clear error, and the called
+method's body can be written in place
+
+**System:** generic impl checking — `checkImpl` (`src/checker/declarations.zig`),
+`checkMethodCallImpl` (`src/checker/checker.zig`)
+
+**Description:** Inside `impl#[T] Box#[T]`, `self.get()` is not found, though `get` is
+declared above it in the same impl. The same shape on a plain struct works.
+
+**Steps to reproduce:**
+1. `struct Box#[T] { v: T }`, `impl#[T] Box#[T] { fn get(self: Box#[T]) -> T { return self.v } ⏎ fn again(self: Box#[T]) -> T { return self.get() } }`
+2. `klar check` it.
+
+**Expected:** check passes, and `again()` gives the value.
+
+**Actual:** (2026-12-31) `[undefined_method]: method 'get' not found`.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** writing the test for Bug KL-CAZP, 2026-12-31.
+
+---
+
+## [ ] Bug KL-52BX: Native lays out a struct field of type `Range`, `BufReader` or `BufWriter` as one pointer, and storing the value overwrites the stack
+
+**Status:** Open
+
+**System:** native layout of declared types — `typeExprToLLVM` (`src/codegen/emit.zig`)
+
+**Description:** `typeExprToLLVM` has no case for these three generic types and falls through
+to "return pointer as placeholder". A buffered reader or writer is more than 8 KB, so building
+the struct writes that much past an 8-byte field. A parameter, return type or list element of
+these types goes through the same function; those were not tried. A method called on such a
+field stops the build with `UnsupportedFeature` until this is fixed (`emitMethodCall`).
+
+**Steps to reproduce:**
+1. `struct W { w: BufWriter#[File] }`, `main`: `var f: File = File.open("/tmp/w.txt", "w")! ⏎ var w: W = W { w: BufWriter.new#[File](f) } ⏎ w.w.write_string("one")! ⏎ w.w.flush()! ⏎ println("ok")`
+2. `klar check` passes; `klar run` it.
+3. `struct H { r: Range#[i32] }`, `main`: `var h: H = H { r: 0..3 } ⏎ let a: ?i32 = h.r.next() ⏎ println("{a!}")`; `klar run` it.
+
+**Expected:** step 2 prints `ok` and the file holds `one`; step 3 prints `0`.
+
+**Actual:** (2026-12-31, macOS arm64) both stop with `Codegen error: UnsupportedFeature`.
+Without the method calls the build passes, and `klar build --emit-llvm` shows
+`store { ptr, [8192 x i8], i32 }` into a field of a `{ ptr }` struct.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** probes for Bug KL-AX5R, 2026-12-31.
+
+---
+
+## [ ] Bug KL-3UY2: Native stores a `Path` in a List slot half its size, so `join` on an element loses its argument
+
+**Status:** Open
+
+**System:** native layout of checked types — `typeToLLVM`, `getSizeOfKlarType` (`src/codegen/emit.zig`)
+
+**Description:** A `Path` is `{ ptr, i32, i32 }`, 16 bytes (`getPathStructType`), but
+`typeToLLVM` gives `.path` the 8-byte String layout and `getSizeOfKlarType` says 8. A List
+of Paths therefore has 8-byte slots, and each `push` writes over the next slot. The length
+that `join` reads is then the next element's pointer. `to_string()` reads only the pointer,
+so it looks right.
+
+**Steps to reproduce:**
+1. `main`: `var l: List#[Path] = List.new#[Path]() ⏎ var i: i32 = 0 ⏎ while i < 9 { l.push(Path.new("zz")) ⏎ i = i + 1 } ⏎ let q: Path = l[0].join("x") ⏎ println(q.to_string())`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `zz/x`.
+
+**Actual:** (2027-01-01, macOS arm64) `zz`. With one element it prints `zz/x`. At 816f459,
+before Bug KL-AX5R's fix, both segfault.
+
+When this is fixed, an argument to `join` that grows the List needs the care a `File`
+element gets in `emitMethodCall`: the receiver is copied before the argument runs.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-fix on fix/bug-kl-ax5r-method-receivers, 2027-01-01.
+
+---
+
+## [ ] Bug KL-8RE7: Native does not build a struct field read straight off an unwrap, `o!.s`
+
+**Status:** Open
+**Deferred:** after v0.6.0 — the build stops with an error, and binding the unwrap to a `let`
+first works
+
+**System:** native field access — `emitFieldAccess` (`src/codegen/emit.zig`)
+
+**Description:** `klar check` accepts `o!.s` and the native build stops. A by-value method on
+it, `o!.s.get()`, stops the same way; a `ref self` method works since Bug KL-AX5R's fix.
+
+**Steps to reproduce:**
+1. `struct S { v: i32 }`, `struct B { s: S }`, `main`: `let o: ?B = Some(B { s: S { v: 42 } }) ⏎ let s: S = o!.s ⏎ println("{s.v}")`
+2. `klar check` passes; `klar run` it.
+
+**Expected:** `42`.
+
+**Actual:** (2027-01-01, macOS arm64) `Codegen error: UnsupportedFeature`; the same at 816f459.
+
+**Verified by:** the steps above against **Expected**.
+
+**Found by:** /qa-fix on fix/bug-kl-ax5r-method-receivers, 2027-01-01.

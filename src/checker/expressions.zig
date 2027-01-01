@@ -19,6 +19,7 @@ const CheckError = checker_mod.CheckError;
 const comptime_eval = @import("comptime_eval.zig");
 const builtins_check = @import("builtins_check.zig");
 const statements = @import("statements.zig");
+const methods = @import("methods.zig");
 
 // ============================================================================
 // Type Conversion Utilities
@@ -237,7 +238,11 @@ pub fn checkExprWithHint(tc: anytype, expr: ast.Expr, hint: ?Type) Type {
         },
         .binary => |b| checkBinary(tc, b),
         .unary => |u| checkUnary(tc, u),
-        .postfix => |p| checkPostfix(tc, p),
+        .postfix => |p| blk: {
+            const result = checkPostfix(tc, p);
+            methods.recordType(&p.result_type, result);
+            break :blk result;
+        },
         .call => |c| blk: {
             // Set expected_type for Ok/Err type inference
             const prev_expected = tc.expected_type;
@@ -1142,6 +1147,7 @@ pub fn checkEnumLiteral(tc: anytype, lit: *ast.EnumLiteral) Type {
 
 pub fn checkIndex(tc: anytype, idx: *ast.Index) Type {
     const object_type = checkExpr(tc, idx.object);
+    methods.recordType(&idx.object_type, object_type);
     const index_type = checkExpr(tc, idx.index);
 
     // Index must be integer
@@ -1244,5 +1250,7 @@ pub fn checkCall(tc: anytype, call: *ast.Call) Type {
 }
 
 pub fn checkMethodCall(tc: anytype, method: *ast.MethodCall) Type {
-    return tc.checkMethodCallImpl(method);
+    const result = tc.checkMethodCallImpl(method);
+    methods.recordType(&method.result_type, result);
+    return result;
 }

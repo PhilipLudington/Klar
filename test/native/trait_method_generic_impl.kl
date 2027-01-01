@@ -1,0 +1,65 @@
+// Bugs KL-AX5R, KL-CAZP: a trait method called inside a generic impl, on a value of the
+// impl's type parameter. Each method runs for a struct and for an enum.
+
+trait Named {
+    fn code(self: Self) -> i32
+    fn name(self: Self) -> string
+}
+
+enum C { R, G }
+
+impl C: Named {
+    fn code(self: C) -> i32 {
+        var n: i32 = 41
+        match self {
+            C::R => { n = 41 }
+            C::G => { n = 42 }
+        }
+        return n
+    }
+    fn name(self: C) -> string { return "enum" }
+}
+
+struct S { v: i32 }
+
+impl S: Named {
+    fn code(self: S) -> i32 { return self.v }
+    fn name(self: S) -> string { return "struct" }
+}
+
+struct Box#[T] { v: T }
+
+impl#[T: Named] Box#[T] {
+    fn of_field(self: Box#[T]) -> i32 { return self.v.code() }
+    fn of_local(self: Box#[T]) -> i32 {
+        let y: T = self.v
+        return y.code()
+    }
+    fn of_param(self: Box#[T], other: T) -> i32 { return other.code() }
+    fn of_text(self: Box#[T]) -> string { return self.v.name() }
+}
+
+fn mk() -> Box#[S] {
+    return Box#[S] { v: S { v: 7 } }
+}
+
+fn main() -> i32 {
+    let b: Box#[C] = Box#[C] { v: C::G }
+    let s: Box#[S] = mk()
+    let nine: S = S { v: 9 }
+
+    if s.of_param(nine) != 9 { return 1 }
+    if b.of_param(C::R) != 41 { return 2 }
+    if s.of_field() != 7 { return 3 }
+    if b.of_field() != 42 { return 4 }
+    if s.of_local() != 7 { return 5 }
+    if b.of_local() != 42 { return 6 }
+    if mk().of_field() != 7 { return 7 }
+
+    let st: string = s.of_text()
+    if st != "struct" { return 8 }
+    let en: string = b.of_text()
+    if en != "enum" { return 9 }
+
+    return 0
+}

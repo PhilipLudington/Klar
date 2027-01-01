@@ -10,3 +10,5 @@
   Philip's idea, from scratchpad mail `compiler-built-in-docs`; source: Igor Kudryk's video on the Blood language. (2026-12-29)
 - KL-4YF9 A standard-library generational handle (slot index plus generation counter, so a reused slot is caught) whose lookup returns `?T`: the type system then forces the "entity may be gone" check.
   From Misc mail `generational-handle-backlog`; source: Jonathan Blow, "Why Games Use Entity IDs, Not Pointers". (2026-12-04)
+- KL-UAUM Working WASI support: `--target wasi` produces a module that runs under a WASI host such as wasmtime, with printing, files, environment variables and the clock going through WASI (`docs/guides/wasm.md` § Future Work). Today it does not link (Bug KL-WNC6).
+  Philip, in chat. (2026-12-31)

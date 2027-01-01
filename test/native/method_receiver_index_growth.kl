@@ -1,0 +1,65 @@
+// An index expression that grows the List holding the receiver: the method works on the
+// element where it is when the call starts, and the change is kept (Bug KL-AX5R).
+struct S { v: i32 }
+
+impl S {
+    fn bump(self: inout S) -> i32 {
+        self.v = self.v + 1
+        return self.v
+    }
+    fn add(self: inout S, n: i32) -> i32 {
+        self.v = self.v + n
+        return self.v
+    }
+}
+
+struct Pair { both: [S; 2] }
+struct Pairs { l: List#[Pair] }
+
+fn grow_pairs(h: inout Pairs) -> i32 {
+    var i: i32 = 0
+    while i < 100000 {
+        h.l.push(Pair { both: [S { v: 7 }, S { v: 7 }] })
+        i = i + 1
+    }
+    return 1
+}
+
+struct Row { cells: List#[S] }
+struct Rows { l: List#[Row] }
+
+fn grow_rows(h: inout Rows) -> i32 {
+    var i: i32 = 0
+    while i < 100000 {
+        h.l.push(Row { cells: List.new#[S]() })
+        i = i + 1
+    }
+    return 1
+}
+
+fn main() -> i32 {
+    // An array in a List element
+    var h: Pairs = Pairs { l: List.new#[Pair]() }
+    h.l.push(Pair { both: [S { v: 20 }, S { v: 30 }] })
+    let bumped: i32 = h.l[0].both[grow_pairs(ref h)].bump()
+    if bumped != 31 { return 1 }
+    if h.l[0].both[1].v != 31 { return 2 }
+
+    // The index and the argument both grow it
+    var k: Pairs = Pairs { l: List.new#[Pair]() }
+    k.l.push(Pair { both: [S { v: 20 }, S { v: 30 }] })
+    let added: i32 = k.l[0].both[grow_pairs(ref k)].add(grow_pairs(ref k))
+    if added != 31 { return 3 }
+    if k.l[0].both[1].v != 31 { return 4 }
+
+    // A List in a List element
+    var cells: List#[S] = List.new#[S]()
+    cells.push(S { v: 40 })
+    cells.push(S { v: 50 })
+    var r: Rows = Rows { l: List.new#[Row]() }
+    r.l.push(Row { cells: cells })
+    let cell: i32 = r.l[0].cells[grow_rows(ref r)].bump()
+    if cell != 51 { return 5 }
+    if r.l[0].cells[1].v != 51 { return 6 }
+    return 0
+}

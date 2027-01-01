@@ -1,5 +1,6 @@
 const std = @import("std");
 const Token = @import("token.zig").Token;
+const types = @import("types.zig");
 
 /// Source location span for error reporting
 pub const Span = struct {
@@ -221,6 +222,8 @@ pub const Postfix = struct {
     operand: Expr,
     op: PostfixOp,
     span: Span,
+    /// The unwrapped type, set by the checker for codegen, as on `MethodCall`.
+    result_type: ?types.Type = null,
 };
 
 pub const PostfixOp = enum {
@@ -239,6 +242,8 @@ pub const Index = struct {
     object: Expr,
     index: Expr,
     span: Span,
+    /// What is indexed, set by the checker for codegen, as on `MethodCall`.
+    object_type: ?types.Type = null,
 };
 
 pub const Field = struct {
@@ -253,6 +258,11 @@ pub const MethodCall = struct {
     type_args: ?[]const TypeExpr,
     args: []const Expr,
     span: Span,
+    /// The receiver's and the call's own type, set by the checker, which knows every
+    /// expression's type while its scopes stand. Codegen reads them, and replaces a generic
+    /// parameter by its concrete type in each monomorphized copy of the body.
+    receiver_type: ?types.Type = null,
+    result_type: ?types.Type = null,
 };
 
 pub const Block = struct {

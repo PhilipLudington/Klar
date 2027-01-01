@@ -1140,7 +1140,6 @@ fn skip_array_ws(chars: [char], pos: i32, len: i32) -> i32 {
 fn parse_inline_table(chars: [char], pos: i32, len: i32) -> Result#[(TomlValue, i32), TomlError] {
     var p: i32 = pos + 1  // skip '{'
     var entries: Map#[string, TomlValue] = Map.new#[string, TomlValue]()
-    entries.insert("", TomlValue::Bool(false))
 
     p = skip_ws(chars, p, len)
 
