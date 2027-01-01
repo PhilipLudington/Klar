@@ -1,0 +1,30 @@
+// append() of a String to itself gives its text twice, also when the buffer has to grow
+// (Bug KL-AX5R).
+struct Tag { name: String }
+
+fn main() -> i32 {
+    var a: String = String.from("abcdefghijklmnop")
+    a.append(a)
+    if a.len() != 32 { return 1 }
+    if a.as_str() != "abcdefghijklmnopabcdefghijklmnop" { return 2 }
+
+    var b: String = String.from("abcdefghijklmnop")
+    b.append((b))
+    if b.as_str() != "abcdefghijklmnopabcdefghijklmnop" { return 3 }
+
+    var t: Tag = Tag { name: String.from("abcdefghijklmnop") }
+    t.name.append(t.name)
+    if t.name.as_str() != "abcdefghijklmnopabcdefghijklmnop" { return 4 }
+
+    var l: List#[String] = List.new#[String]()
+    l.push(String.from("abcdefghijklmnop"))
+    l[0].append(l[0])
+    if l[0].as_str() != "abcdefghijklmnopabcdefghijklmnop" { return 5 }
+
+    // No growth: the second append fits in the room the first one made
+    var c: String = String.from("ab")
+    c.append(c)
+    c.append(c)
+    if c.as_str() != "abababab" { return 6 }
+    return 0
+}
