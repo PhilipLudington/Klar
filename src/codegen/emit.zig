@@ -12661,8 +12661,9 @@ pub const Emitter = struct {
 
     /// The bounds-checked address of an array, slice or List element.
     fn emitElementPlace(self: *Emitter, idx: *ast.Index) EmitError!Place {
-        const base = try self.throughReference(try self.emitPlace(idx.object));
+        const before_index = try self.throughReference(try self.emitPlace(idx.object));
         const index_val = try self.emitExpr(idx.index);
+        const base = self.currentPlace(before_index);
         const index_signed = self.isExprSigned(idx.index);
         const recorded = if (idx.object_type) |ty| self.concreteType(self.substituteTypeArgs(ty)) else null;
         const container = base.klar orelse recorded orelse return unsupportedFeatureDebug(@src());
@@ -12704,10 +12705,10 @@ pub const Emitter = struct {
         }
     }
 
-    /// The address of `place` now, after code that may have grown the List holding it: the
-    /// same offset in the buffer the List has now.
-    fn currentAddress(self: *Emitter, place: Place) llvm.ValueRef {
-        const list = place.list orelse return place.ptr;
+    /// `place` after code that may have grown the List holding it: the same offset in the
+    /// buffer the List has now.
+    fn currentPlace(self: *Emitter, place: Place) Place {
+        const list = place.list orelse return place;
         const i64_type = llvm.Types.int64(self.ctx);
         const old_ptr = llvm.c.LLVMBuildPtrToInt(self.builder.ref, place.ptr, i64_type, "place.old_ptr");
         const old_data = llvm.c.LLVMBuildPtrToInt(self.builder.ref, list.data, i64_type, "place.old_data");
@@ -12715,7 +12716,10 @@ pub const Emitter = struct {
         const data_ptr = llvm.c.LLVMBuildStructGEP2(self.builder.ref, self.getListHeaderType(), list.header, 0, "place.data_ptr");
         const data = self.builder.buildLoad(llvm.Types.pointer(self.ctx), data_ptr, "place.data");
         var indices = [_]llvm.ValueRef{offset};
-        return llvm.c.LLVMBuildGEP2(self.builder.ref, llvm.Types.int8(self.ctx), data, &indices, 1, "place.now");
+        var current = place;
+        current.ptr = llvm.c.LLVMBuildGEP2(self.builder.ref, llvm.Types.int8(self.ctx), data, &indices, 1, "place.now");
+        current.list = .{ .header = list.header, .data = data };
+        return current;
     }
 
     /// The Klar type of an expression, `.unknown` when codegen cannot tell. The checker's
@@ -12804,7 +12808,7 @@ pub const Emitter = struct {
             args.append(self.allocator, arg_val) catch return EmitError.OutOfMemory;
         }
         if (self_place) |place| if (method.args.len > 0) {
-            args.items[0] = self.currentAddress(place);
+            args.items[0] = self.currentPlace(place).ptr;
         };
 
         // Call the method
@@ -23875,7 +23879,10 @@ pub const Emitter = struct {
         const new_cap_i64 = llvm.c.LLVMBuildSExt(self.builder.ref, new_cap, i64_type, "append.new_cap_i64");
         const realloc_fn = self.getOrDeclareRealloc();
         var realloc_args = [_]llvm.ValueRef{ current_ptr, new_cap_i64 };
+        // A String appended to itself: its text moves with the buffer
+        const is_own_data = self.builder.buildICmp(llvm.c.LLVMIntEQ, data_ptr, current_ptr, "append.is_own_data");
         const grown_ptr = self.builder.buildCall(llvm.c.LLVMGlobalGetValueType(realloc_fn), realloc_fn, &realloc_args, "append.grown_ptr");
+        const moved_data = llvm.c.LLVMBuildSelect(self.builder.ref, is_own_data, grown_ptr, data_ptr, "append.moved_data");
 
         // Store new ptr and capacity into header
         _ = self.builder.buildStore(grown_ptr, ptr_ptr);
@@ -23892,6 +23899,11 @@ pub const Emitter = struct {
         var incoming_blocks = [_]llvm.BasicBlockRef{ do_append_bb, grow_bb };
         llvm.c.LLVMAddIncoming(data_phi, &incoming_values, &incoming_blocks, 2);
 
+        // PHI for the text to append
+        const source_phi = llvm.c.LLVMBuildPhi(self.builder.ref, ptr_type, "append.source");
+        var source_values = [_]llvm.ValueRef{ data_ptr, moved_data };
+        llvm.c.LLVMAddIncoming(source_phi, &source_values, &incoming_blocks, 2);
+
         // memcpy(data_ptr + current_len, data_ptr_arg, data_len)
         const current_len_i64 = llvm.c.LLVMBuildSExt(self.builder.ref, current_len, i64_type, "append.cur_len_i64");
         var dest_indices = [_]llvm.ValueRef{current_len_i64};
@@ -23899,7 +23911,7 @@ pub const Emitter = struct {
 
         const other_len_i64 = llvm.c.LLVMBuildSExt(self.builder.ref, data_len, i64_type, "append.other_len_i64");
         const memcpy_fn = self.getOrDeclareMemcpy();
-        var memcpy_args = [_]llvm.ValueRef{ dest_ptr_val, data_ptr, other_len_i64 };
+        var memcpy_args = [_]llvm.ValueRef{ dest_ptr_val, source_phi, other_len_i64 };
         _ = self.builder.buildCall(llvm.c.LLVMGlobalGetValueType(memcpy_fn), memcpy_fn, &memcpy_args, "");
 
         // Store null terminator at data_ptr + new_len
